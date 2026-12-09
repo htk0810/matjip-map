@@ -1,12 +1,12 @@
 {
-  "name": "나의 맛집 지도",
-  "short_name": "맛집지도",
+  "name": "포크스팟 · 내 맛집 지도",
+  "short_name": "포크스팟",
   "description": "가본 곳과 가고 싶은 맛집을 지도에 모아두는 개인 맛집 지도",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
-  "background_color": "#fafafa",
-  "theme_color": "#e74c3c",
+  "background_color": "#faf8f5",
+  "theme_color": "#faf8f5",
   "lang": "ko",
   "icons": [
     { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
