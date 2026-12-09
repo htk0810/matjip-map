@@ -39,6 +39,8 @@ li .share { float: right; border: none; background: none; cursor: pointer; }
 li .kakao { display: inline-block; font-size: 13px; margin-top: 4px; color: #1a73e8; }
 li .again { float: right; margin-top: 2px; font-size: 12px; padding: 2px 8px; border: 1px solid #ccc; border-radius: 12px; background: white; cursor: pointer; }
 li .del { float: right; border: none; background: none; color: #c33; cursor: pointer; }
+.pin { width: 30px; height: 30px; border-radius: 50%; border: 2px solid white; box-shadow: 0 1px 4px rgba(0,0,0,0.4);
+  display: flex; align-items: center; justify-content: center; font-size: 16px; line-height: 1; }
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; }
 form label { display: block; font-size: 13px; margin-top: 6px; }
 form input, form select, form textarea { width: 100%; padding: 4px; }

@@ -83,7 +83,7 @@ function renderTagFilters() {
   if (used.length === 0) return;
   ['all', ...used].forEach(t => {
     const btn = document.createElement('button');
-    btn.textContent = t === 'all' ? '모든 종류' : t;
+    btn.textContent = t === 'all' ? '모든 종류' : `${TAG_ICONS[t]} ${t}`;   // 버튼이 핀 그림 설명(범례)도 겸한다
     btn.classList.toggle('active', t === tagFilter);
     btn.onclick = () => { tagFilter = t; render(); };
     box.appendChild(btn);

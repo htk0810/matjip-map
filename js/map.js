@@ -32,8 +32,15 @@ function render() {
   shown.forEach(p => {
       const stars = p.status === 'visited' ? '⭐'.repeat(p.rating) : '';
       const dist = myPos ? ` · ${formatDistance(distanceTo(p))}` : '';
-      const marker = L.circleMarker([p.lat, p.lng], {
-        radius: 9, color: 'white', weight: 2, fillColor: COLORS[p.status], fillOpacity: 1
+      // 핀: 바탕색은 가본 곳(빨강)/가고 싶은 곳(파랑), 가운데 그림은 음식 종류
+      const icon = TAG_ICONS[p.tag] || NO_TAG_ICON;   // 종류가 없어도 같은 크기 핀으로 (작은 점은 지도 표시와 헷갈림)
+      const marker = L.marker([p.lat, p.lng], {
+        icon: L.divIcon({
+          className: '',
+          html: `<div class="pin" style="background:${COLORS[p.status]}">${icon}</div>`,
+          iconSize: [30, 30], iconAnchor: [15, 15], popupAnchor: [0, -15]
+        }),
+        title: p.name
       }).addTo(markerLayer);
       marker.placeId = p.id;   // "오늘 뭐 먹지?"에서 고른 가게의 핀을 찾을 때 쓴다
       marker.bindPopup(`<b>${escapeHtml(p.name)}</b> ${stars}<br>${escapeHtml(p.memo)}
