@@ -386,3 +386,15 @@ summary.search-group__title { cursor: pointer; padding: var(--s-2) 0; }
   *, *::before, *::after { transition-property: color, background-color, border-color, opacity !important; }
   .btn:active, .tool:active { transform: none !important; }
 }
+
+/* 지도를 눌렀을 때 "여기에 맛집 추가" 말풍선 */
+.add-here { display: grid; gap: 8px; min-width: 180px; }
+.add-here p { margin: 0; font-size: 14px; }
+
+/* 처음 사용자 안내 (맛집 0곳일 때만) */
+.onboarding { padding: var(--s-4); border: 1px solid var(--line); border-radius: var(--r-md); background: var(--card); }
+.onboarding h2 { margin: 0 0 var(--s-2); font-size: 16px; }
+.onboarding ol { margin: 0; padding-left: 20px; display: grid; gap: var(--s-2); font-size: 14px; color: var(--muted); }
+.onboarding b { color: var(--ink); font-weight: 600; }
+.onboarding__visited { color: var(--visited); font-weight: 600; }
+.onboarding__want { color: var(--want); font-weight: 600; }

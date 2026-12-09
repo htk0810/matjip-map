@@ -2,7 +2,7 @@ export default function SavedSearch({ scope, onScope, query, onQuery, onFocus, c
   return (
     <div className="search">
       <div className="chips search-scopes" role="group" aria-label="검색 범위">
-        <button type="button" className="chip" aria-pressed={scope === 'kakao'} onClick={() => onScope('kakao')}>카카오 검색</button>
+        <button type="button" className="chip" aria-pressed={scope === 'kakao'} onClick={() => onScope('kakao')}>가게 찾기</button>
         <button type="button" className="chip" aria-pressed={scope === 'saved'} onClick={() => onScope('saved')}>내 맛집</button>
       </div>
       {scope === 'saved' ? (

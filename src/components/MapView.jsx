@@ -1,5 +1,6 @@
 // 지도: 내 맛집 핀, 새로 추가할 자리(임시 핀), 내 위치, 거리 원, 친구가 보낸 맛집
 import L from 'leaflet';
+import { useRef } from 'react';
 import { MapContainer, TileLayer, Marker, Popup, Circle, CircleMarker, ZoomControl, useMapEvents } from 'react-leaflet';
 import { COLORS, LABELS, TAG_ICONS, NO_TAG_ICON, formatDistance, kakaoLink, tagFromCategory } from '../lib/places.js';
 
@@ -16,14 +17,22 @@ const draftIcon = L.divIcon({
   iconSize: [34, 34], iconAnchor: [17, 17]
 });
 
-// 지도를 누르면 onMapClick([위도, 경도])
+// 지도를 누르면 onMapClick([위도, 경도]).
+// 말풍선이 열려 있던 상태에서 누른 건 "말풍선 닫기"로 보고 무시한다(닫자마자 새 말풍선이 뜨지 않게)
 function ClickCatcher({ onMapClick }) {
-  useMapEvents({ click: (e) => onMapClick([e.latlng.lat, e.latlng.lng]) });
+  const lastPopupClose = useRef(0);
+  useMapEvents({
+    popupclose: () => { lastPopupClose.current = Date.now(); },
+    click: (e) => {
+      if (Date.now() - lastPopupClose.current < 400) return;
+      onMapClick([e.latlng.lat, e.latlng.lng]);
+    }
+  });
   return null;
 }
 
 export default function MapView({
-  setMap, places, pickIds, markerRefs, myPos, near, draft, shared, nearby, onMapClick, onEdit, onNearbySave
+  setMap, places, pickIds, markerRefs, myPos, near, draft, addSpot, onAddHere, onCancelAdd, shared, nearby, onMapClick, onEdit, onNearbySave
 }) {
   const nearbyIds = new Set(nearby.map(({ result }) => String(result.id)));
   const savedMarkers = places.filter(place => !nearbyIds.has(String(place.kakaoId)));
@@ -111,6 +120,16 @@ export default function MapView({
       ))}
 
       {draft && <Marker position={draft} icon={draftIcon} interactive={false} />}
+
+      {/* 지도를 누르면 바로 폼을 열지 않고, 먼저 "여기에 추가할지" 묻는다 (지도를 옮기다 잘못 누르는 일이 많아서) */}
+      {addSpot && (
+        <Popup position={addSpot} eventHandlers={{ remove: onCancelAdd }}>
+          <div className="add-here">
+            <p>이 위치에 맛집을 추가할까요?</p>
+            <button type="button" className="btn btn--primary" onClick={() => onAddHere(addSpot)}>여기에 맛집 추가</button>
+          </div>
+        </Popup>
+      )}
 
       {myPos && (
         <CircleMarker center={myPos} radius={8}

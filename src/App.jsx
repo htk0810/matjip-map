@@ -44,6 +44,7 @@ export default function App() {
   const [collectionsOpen, setCollectionsOpen] = useState(false);
   const [myPos, setMyPos] = useState(null);           // 내 위치 [위도, 경도]
   const [form, setForm] = useState(null);             // 열린 폼 { latlng, place?, preset? }
+  const [addSpot, setAddSpot] = useState(null);       // 지도를 눌러 "여기에 추가할까요?"를 묻는 위치
   const [shared, setShared] = useState(null);         // 친구가 보낸 맛집 목록
   const [sheetOpen, setSheetOpen] = useState(false);  // 휴대폰 아래 서랍이 펼쳐졌는지
   const [statsOpen, setStatsOpen] = useState(false);
@@ -161,6 +162,7 @@ export default function App() {
 
   // ───── 추가·수정 ─────
   function openForm(latlng, place = null, preset = null) {
+    setAddSpot(null);
     map?.closePopup();
     setForm({ latlng, place, preset,
       initialCollections: place?.collections || (!place && collection ? [collection] : []) });
@@ -169,7 +171,7 @@ export default function App() {
   function onMapClick(latlng) {
     if (form?.moving) finishMovingPin(latlng);
     else if (form && !form.place) setForm({ ...form, latlng });
-    else if (!form) openForm(latlng);
+    else if (!form) setAddSpot(latlng);
   }
   function movePin() {
     map?.closePopup();
@@ -612,6 +614,18 @@ export default function App() {
               </>
             ) : null}
 
+            {/* 처음 쓰는 사람: 무엇부터 하면 되는지 세 줄로 안내 (맛집이 하나라도 생기면 사라진다) */}
+            {places.length === 0 && searchScope === 'kakao' && (
+              <section className="onboarding" aria-labelledby="onboarding-title">
+                <h2 id="onboarding-title">포크스팟 시작하기</h2>
+                <ol>
+                  <li>위 검색창에 가게 이름을 넣고 <b>저장</b>해요.</li>
+                  <li>또는 지도에서 위치를 누르고 <b>여기에 맛집 추가</b>를 눌러요.</li>
+                  <li>가본 곳은 <span className="onboarding__visited">빨간 핀</span>, 가고 싶은 곳은 <span className="onboarding__want">파란 핀</span>으로 모여요.</li>
+                </ol>
+              </section>
+            )}
+
             <section className="tools" aria-label="맛집 찾기와 추천">
               <NearbyRecommendations key={owner ?? 'local'} places={places} onOpen={() => setSheetOpen(true)} onPosition={setMyPos}
                 onPick={pickSearchResult} onQuickSave={quickSave} onOpenSaved={openSavedResult}
@@ -621,7 +635,7 @@ export default function App() {
                   return center && [center.lat, center.lng];
                 }} />
 
-              <div className="wishlist-tool">
+              {places.length > 0 && <div className="wishlist-tool">
                 <div>
                   <h2 className="wishlist-tool__title">저장한 맛집 추천</h2>
                   <p id="recommendation-help" className="muted">{recommendation.help}</p>
@@ -630,7 +644,7 @@ export default function App() {
                   onClick={recommendation.action}>
                   {recommendation.label}
                 </button>
-              </div>
+              </div>}
               {picks.length > 0 && (
                 <section className="notice" aria-label="오늘의 맛집 후보">
                   <div className="search__status">
@@ -665,7 +679,9 @@ export default function App() {
 
             <div className="tools__grid" role="group" aria-label="지도와 목록 도구">
               <button type="button" className="btn btn--secondary" onClick={() => locateMe(here => { setSheetOpen(false); map?.flyTo(here, 16); })}>내 위치</button>
-              <button type="button" className="btn btn--secondary" onClick={() => setStatsOpen(true)}>통계</button>
+              {places.length > 0 && (
+                <button type="button" className="btn btn--secondary" onClick={() => setStatsOpen(true)}>통계</button>
+              )}
               {places.length > 0 && (
                 <button type="button" className="btn btn--secondary" disabled={!shown.length}
                   onClick={() => shareList(shown, '지금 보이는')}>목록 공유</button>
@@ -689,7 +705,8 @@ export default function App() {
 
       <main className="map-wrap" aria-label="맛집 지도">
         <MapView setMap={setMap} places={shown} pickIds={visiblePickIds} markerRefs={markerRefs} myPos={myPos} near={filters.near}
-          draft={form?.latlng} shared={shared} nearby={nearbyMarkers} onMapClick={onMapClick} onNearbySave={quickSave}
+          draft={form?.latlng} addSpot={addSpot} onAddHere={latlng => openForm(latlng)}
+          onCancelAdd={() => setAddSpot(null)} shared={shared} nearby={nearbyMarkers} onMapClick={onMapClick} onNearbySave={quickSave}
           onEdit={p => openForm([p.lat, p.lng], p)} />
         <div className={`map-controls${sheetOpen ? ' map-controls--sheet-open' : ''}`}>
           {form?.moving ? (
