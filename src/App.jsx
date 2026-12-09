@@ -9,6 +9,7 @@ import {
 import { encodeShare, decodeShare, isDuplicate } from './lib/share.js';
 import MapView from './components/MapView.jsx';
 import SearchBox from './components/SearchBox.jsx';
+import NearbyRecommendations from './components/NearbyRecommendations.jsx';
 import SavedSearch from './components/SavedSearch.jsx';
 import Filters from './components/Filters.jsx';
 import PlaceList from './components/PlaceList.jsx';
@@ -19,6 +20,7 @@ import CollectionsDialog from './components/CollectionsDialog.jsx';
 import SyncControls from './components/SyncControls.jsx';
 import { SharedNotice, BackupNotice } from './components/Notices.jsx';
 import { reconcilePlaces } from './lib/placeSync.js';
+import { getCurrentLocation } from './lib/nearby.js';
 import usePlaceLibrary from './usePlaceLibrary.js';
 
 const DAY = 24 * 60 * 60 * 1000;
@@ -36,6 +38,7 @@ export default function App() {
   const [searchScope, setSearchScope] = useState('kakao');
   const [savedQuery, setSavedQuery] = useState('');
   const [savedTarget, setSavedTarget] = useState(null);
+  const [focusDestination, setFocusDestination] = useState(null);
   const [sortOrder, setSortOrder] = useState('default');
   const [selectedCollection, setSelectedCollection] = useState('');
   const [collectionsOpen, setCollectionsOpen] = useState(false);
@@ -64,6 +67,7 @@ export default function App() {
     setVisitPlaceId(null);
     setSavedQuery('');
     setSavedTarget(null);
+    setFocusDestination(null);
     setPickIds([]);
     setFilters(ALL_FILTERS);
     setSelectedCollection('');
@@ -75,6 +79,12 @@ export default function App() {
   useEffect(() => {
     if (!sheetOpen && isPhone()) panel.current?.scrollTo(0, 0);
   }, [sheetOpen]);
+
+  useEffect(() => {
+    if (!focusDestination) return;
+    document.getElementById(focusDestination)?.focus();
+    setFocusDestination(null);
+  }, [focusDestination]);
 
   useEffect(() => {
     if (form?.moving) pinPrompt.current?.focus();
@@ -306,19 +316,18 @@ export default function App() {
   }
 
   // ───── 내 위치·거리 필터 ─────
-  function locateMe(onFound) {
-    if (!navigator.geolocation) return setMessage('이 브라우저는 위치 기능을 지원하지 않아요.');
+  async function locateMe(onFound) {
     setMessage('위치를 찾는 중…');
-    navigator.geolocation.getCurrentPosition(
-      pos => {
-        const here = [pos.coords.latitude, pos.coords.longitude];
-        setMyPos(here);
-        setMessage('');
-        onFound(here);
-      },
-      () => setMessage('위치를 가져오지 못했어요. 브라우저의 위치 권한을 확인해 주세요.'),
-      { enableHighAccuracy: true, timeout: 10000 }
-    );
+    let here;
+    try {
+      here = await getCurrentLocation();
+    } catch (error) {
+      setMessage(error.message);
+      return;
+    }
+    setMyPos(here);
+    setMessage('');
+    onFound(here);
   }
   function applyNear(meters, here = myPos) {
     setFilters(f => ({ ...f, near: meters }));
@@ -342,8 +351,32 @@ export default function App() {
   function pickToday() {
     const candidates = pickUnvisited(shown);
     setPickIds(candidates.map(p => p.id));
-    setMessage(candidates.length ? '' : '현재 목록에 가고 싶은 곳이 없어요. 필터를 바꾸거나 가고 싶은 곳을 추가해 보세요.');
+    setMessage('');
     setSheetOpen(true);
+  }
+
+  function findPlaceForRecommendation() {
+    setPickIds([]);
+    setMessage('');
+    setSheetOpen(true);
+    if (searchScope === 'kakao') {
+      document.getElementById('searchInput')?.focus();
+    } else {
+      setSearchScope('kakao');
+      setFocusDestination('searchInput');
+    }
+  }
+
+  function showWishlist() {
+    setPickIds([]);
+    setMessage('');
+    setFilters({ ...ALL_FILTERS, status: 'want' });
+    setSelectedCollection('');
+    setMapBounds(null);
+    setSavedQuery('');
+    setSearchScope('saved');
+    setSheetOpen(true);
+    setFocusDestination('saved-list-title');
   }
 
   function showPicksOnMap() {
@@ -460,6 +493,16 @@ export default function App() {
   const backupDue = places.length > 0 && now - lastBackup > 14 * DAY && now > snoozeUntil;
 
   const counts = { visited: places.filter(p => p.status === 'visited').length, want: places.filter(p => p.status === 'want').length };
+  const canRecommend = shown.some(place => place.status === 'want');
+  const recommendation = canRecommend
+    ? { label: '오늘 뭐 먹지?', help: '현재 목록의 가고 싶은 곳에서 추천해요.', action: pickToday }
+    : counts.want
+      ? { label: '가고 싶은 곳 보기', help: '현재 필터에 맞는 가고 싶은 곳이 없어요.', action: showWishlist }
+      : {
+        label: places.length ? '가고 싶은 곳 찾기' : '첫 맛집 찾기',
+        help: '가고 싶은 곳을 저장하면 여기서 추천해요.',
+        action: findPlaceForRecommendation
+      };
   const filtersActive = filters.status !== 'all' || view.tag !== 'all' || filters.near > 0 || mapAreaOnly || !!collection;
   const filterControls = (
     <div className="panel__filters">
@@ -488,7 +531,7 @@ export default function App() {
   const savedList = (
     <section className="saved-list" aria-labelledby="saved-list-title">
       <div className="list-head">
-        <h2 id="saved-list-title">맛집 {shown.length}곳</h2>
+        <h2 id="saved-list-title" tabIndex={-1}>맛집 {shown.length}곳</h2>
         {shown.length !== places.length && <span className="muted">전체 {places.length}곳 중</span>}
         {places.length > 0 && (
           <select aria-label="맛집 정렬" className="field list-head__sort" value={sortOrder}
@@ -551,9 +594,11 @@ export default function App() {
             ) : filterControls}
 
             <div className="tools">
-              <button type="button" className="btn btn--primary btn--wide" onClick={pickToday}>
-                오늘 뭐 먹지?
+              <button type="button" className="btn btn--primary btn--wide" aria-describedby="recommendation-help"
+                onClick={recommendation.action}>
+                {recommendation.label}
               </button>
+              <p id="recommendation-help" className="muted">{recommendation.help}</p>
               {picks.length > 0 && (
                 <section className="notice" aria-label="오늘의 맛집 후보">
                   <div className="search__status">
@@ -574,6 +619,8 @@ export default function App() {
                   </ul>
                 </section>
               )}
+              <NearbyRecommendations key={owner ?? 'local'} places={places} onPosition={setMyPos}
+                onPick={pickSearchResult} onQuickSave={quickSave} onOpenSaved={openSavedResult} />
               <div className="tools__grid">
                 <button type="button" className="btn btn--secondary" onClick={() => locateMe(here => { setSheetOpen(false); map?.flyTo(here, 16); })}>내 위치</button>
                 <button type="button" className="btn btn--secondary" onClick={() => setStatsOpen(true)}>통계</button>

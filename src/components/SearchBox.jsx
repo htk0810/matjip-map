@@ -1,8 +1,8 @@
 // 가게 검색: 카카오 장소 검색으로 찾고, 결과를 누르면 onPick(결과)
 import { useRef, useState } from 'react';
-import { findDuplicate, groupKakaoResults } from '../lib/places.js';
+import { findDuplicate, formatDistance, groupKakaoResults } from '../lib/places.js';
 
-function SearchResults({ results, places, onPick, onQuickSave, onOpenSaved }) {
+export function SearchResults({ results, places, onPick, onQuickSave, onOpenSaved }) {
   return (
     <ul className="results">
       {results.map(result => {
@@ -18,7 +18,10 @@ function SearchResults({ results, places, onPick, onQuickSave, onOpenSaved }) {
                 {result.place_name}
                 <span className="saved" aria-live="polite">{saved ? '✓ 저장됨' : ''}</span>
               </span>
-              <span className="result__meta">{result.road_address_name || result.address_name}</span>
+              <span className="result__meta">
+                {[result.distanceMeters != null && formatDistance(result.distanceMeters),
+                  result.road_address_name || result.address_name].filter(Boolean).join(' · ')}
+              </span>
               <span className="result__meta">{result.category_name}</span>
             </button>
             {saved ? (

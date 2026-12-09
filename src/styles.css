@@ -162,6 +162,7 @@ summary.search-group__title { cursor: pointer; padding: var(--s-2) 0; }
 
 /* ───── 도구 ───── */
 .tools { display: flex; flex-direction: column; gap: var(--s-2); }
+.nearby-tools { display: flex; flex-direction: column; gap: var(--s-2); }
 .tools__grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: var(--s-2); }
 .tools__grid .btn { padding: 0 var(--s-2); }
 .message { font-size: 14px; color: var(--muted); }
