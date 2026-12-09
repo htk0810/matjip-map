@@ -411,7 +411,7 @@ export default function App() {
     const text = `${label} 맛집 ${list.length}곳을 보냈어요.`;
     if (navigator.share) {
       try {
-        await navigator.share({ title: '나의 맛집 지도', text, url });
+        await navigator.share({ title: '포크스팟', text, url });
         return setMessage('');
       } catch (e) {
         if (e.name === 'AbortError') return;   // 사용자가 공유 창을 닫음
@@ -581,7 +581,7 @@ export default function App() {
           <div className="panel__body" ref={panelBody} hidden={!!form}>
             <header className="brand">
               <div>
-                <h1>나의 맛집 지도</h1>
+                <h1>포크스팟</h1>
                 <div className="brand__counts">
                   <span><i className="status-dot" aria-hidden="true" />가본 곳 <b>{counts.visited}</b></span>
                   <span><i className="status-dot status-dot--want" aria-hidden="true" />가고 싶은 곳 <b>{counts.want}</b></span>
