@@ -148,6 +148,8 @@ function openForm(latlng, place, preset) {
     }
     save();
     map.closePopup(popup);
+    // 방금 저장한 가게가 지금 필터에 걸려 안 보이면, 필터를 풀어서 목록에 보이게 한다
+    if (!matches(place || places[places.length - 1])) resetFilters();
     render();
   };
 }

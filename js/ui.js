@@ -58,6 +58,13 @@ document.querySelectorAll('.filters.near button').forEach(btn => {
   };
 });
 
+// 필터를 모두 "전체"로 되돌린다 (그리기는 부른 쪽에서 render()로)
+function resetFilters() {
+  filter = 'all'; tagFilter = 'all'; nearFilter = 0;
+  document.querySelectorAll('.filters.status button').forEach(b => b.classList.toggle('active', b.dataset.filter === 'all'));
+  document.querySelectorAll('.filters.near button').forEach(b => b.classList.toggle('active', b.dataset.near === '0'));
+}
+
 // 필터 버튼 (가본 곳 / 가고 싶은 곳)
 document.querySelectorAll('.filters.status button').forEach(btn => {
   btn.onclick = () => {
