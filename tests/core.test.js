@@ -4,7 +4,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   formatDistance, tagFromCategory, today, withVisit, visitText, matches, ALL_FILTERS,
-  findDuplicate, cleanImported, matchesSavedSearch, sortPlaces, pickUnvisited, mergePlaces
+  findDuplicate, cleanImported, matchesSavedSearch, sortPlaces, pickUnvisited, mergePlaces,
+  changeVisit, changeCollectionMembers, renameCollection
 } from '../src/lib/places.js';
 import { computeStats } from '../src/lib/stats.js';
 import { encodeShare, decodeShare, toBase64Url, isDuplicate } from '../src/lib/share.js';
@@ -216,4 +217,29 @@ test('중복 합치기: 카카오 위치와 기존 기록을 보존하고 백업
   assert.deepEqual(cleanImported(JSON.parse(JSON.stringify(merged))).collections, ['점심', '친구', '혼밥']);
   assert.equal(findDuplicate(incoming, [{ ...existing, kakaoId: '999' }]), undefined);
   assert.equal(findDuplicate(incoming, [existing, { ...existing, id: 3, kakaoId: '123' }]).id, 3);
+});
+
+test('방문 편집: 예전 날짜 추가와 이동, 메모 백업, 중복 날짜 및 존재하지 않는 날짜 차단', () => {
+  const place = { id: 10, name: '가게', status: 'want', rating: 4, lat: 37.5, lng: 127 };
+  const older = changeVisit(place, '', '2024-05-31', '냉면');
+  const newer = changeVisit(older, '', '2024-06-02', '만두');
+  assert.equal(newer.status, 'visited');
+  assert.equal(changeVisit(newer, '', '2024-06-31'), null);
+  assert.equal(changeVisit(newer, '', '2024-06-02'), null);
+  const edited = changeVisit(newer, '2024-06-02', '2024-05-30', '고기만두');
+  assert.deepEqual(edited.visits, ['2024-05-30', '2024-05-31']);
+  assert.equal(matchesSavedSearch(edited, '고기만두'), true);
+  assert.deepEqual(cleanImported(edited).visitNotes, { '2024-05-30': '고기만두', '2024-05-31': '냉면' });
+  const removed = changeVisit(edited, '2024-05-30', '');
+  assert.deepEqual(removed.visitNotes, { '2024-05-31': '냉면' });
+  assert.deepEqual(older.visitNotes, removed.visitNotes);
+});
+
+test('모음 관리: 선택한 맛집만 담거나 빼고 모음 전체의 이름을 바꾼다', () => {
+  const places = [{ id: 1, collections: ['점심'] }, { id: 2 }, { id: 3 }];
+  const added = changeCollectionMembers(places, new Set([2, 3]), '점심', true);
+  const renamed = renameCollection(added, '점심', '단골');
+  const removed = changeCollectionMembers(renamed, new Set([2]), '단골', false);
+  assert.deepEqual(removed.map(p => p.collections), [['단골'], undefined, ['단골']]);
+  assert.equal(places[1].collections, undefined);
 });

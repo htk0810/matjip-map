@@ -51,3 +51,20 @@ test('a concurrent write is fetched and combined on retry, with no repeat write 
   assert.deepEqual(await syncPlaces(remote, 'account', saved, saved), saved);
   assert.equal(writes, 2);
 });
+
+test('sync merges notes from different visit dates and drops notes for deleted visits', () => {
+  const base = { id: 9, visits: ['2024-01-01', '2024-01-02'], visitNotes: { '2024-01-01': '국수' } };
+  const local = { ...base, visits: ['2024-01-02', '2024-01-03'], visitNotes: { '2024-01-03': '만두' } };
+  const remote = { ...base, visitNotes: { '2024-01-01': '냉면', '2024-01-02': '비빔면' } };
+  const [merged] = reconcilePlaces([base], [local], [remote]);
+  assert.deepEqual(merged.visits, ['2024-01-02', '2024-01-03']);
+  assert.deepEqual(merged.visitNotes, { '2024-01-02': '비빔면', '2024-01-03': '만두' });
+  assert.equal(samePlaces([merged], [{ ...merged, visitNotes: { '2024-01-03': '만두', '2024-01-02': '비빔면' } }]), true);
+});
+
+test('sync keeps each pin coordinate pair and linked place ID together', () => {
+  const base = { id: 1, lat: 37.5, lng: 127, kakaoId: '1' };
+  const local = { ...base, lat: 37.51 };
+  const remote = { ...base, lat: 37.6, lng: 127.1, kakaoId: '2', memo: '다른 기기 메모' };
+  assert.deepEqual(reconcilePlaces([base], [local], [remote]), [{ ...local, memo: '다른 기기 메모' }]);
+});

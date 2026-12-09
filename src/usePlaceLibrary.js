@@ -28,6 +28,7 @@ export default function usePlaceLibrary() {
     if (expectedOwner !== undefined && expectedOwner !== owner) return false;
     const current = readLibrary(owner);
     const nextPlaces = update(current.places);
+    if (nextPlaces === current.places) return true;
     const next = { ...current, places: nextPlaces };
     writeLibrary(owner, next);
     setLibrary(next);

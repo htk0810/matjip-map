@@ -54,11 +54,12 @@ export default function SyncControls({ account, ready, status, syncNow, deviceCo
     }
   }
 
+  if (!supabase) return null;
+
   return (
     <details className="notice sync-controls">
       <summary>기기 간 동기화{account && status === 'synced' && ' · 완료'}</summary>
-      {!supabase && <p className="muted">동기화 서버가 연결되면 같은 계정으로 여러 기기에서 기록을 볼 수 있어요.</p>}
-      {supabase && !ready && <p className="muted">로그인 상태를 확인하고 있어요.</p>}
+      {!ready && <p className="muted">로그인 상태를 확인하고 있어요.</p>}
       {ready && account && (
         <>
           <p className="muted">{account.email}</p>
@@ -74,7 +75,7 @@ export default function SyncControls({ account, ready, status, syncNow, deviceCo
           )}
         </>
       )}
-      {supabase && ready && !account && (
+      {ready && !account && (
         <form className="form-row" onSubmit={authenticate}>
           {sentTo ? (
             <>

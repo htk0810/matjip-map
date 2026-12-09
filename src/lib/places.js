@@ -34,7 +34,8 @@ const searchableText = value => (value || '').normalize('NFC').toLowerCase().rep
 
 export function matchesSavedSearch(place, query) {
   const keyword = searchableText(query);
-  return [place.name, place.memo].some(value => searchableText(value).includes(keyword));
+  return [place.name, place.memo, ...Object.values(place.visitNotes || {})]
+    .some(value => searchableText(value).includes(keyword));
 }
 
 export function sortPlaces(places, order, myPos) {
@@ -65,6 +66,21 @@ export function cleanCollectionNames(names) {
     .filter(Boolean))];
 }
 
+export function changeCollectionMembers(places, ids, name, add) {
+  return places.map(place => {
+    if (!ids.has(place.id)) return place;
+    const names = place.collections || [];
+    const collections = add ? cleanCollectionNames([...names, name]) : names.filter(item => item !== name);
+    return { ...place, collections: collections.length ? collections : undefined };
+  });
+}
+
+export function renameCollection(places, previous, name) {
+  return places.map(place => place.collections?.includes(previous)
+    ? { ...place, collections: cleanCollectionNames(place.collections.map(item => item === previous ? name : item)) }
+    : place);
+}
+
 // 방문 기록: p.visits에 방문한 날짜('2026-12-10')를 쌓는다. 같은 날은 한 번만
 export function today() {
   return new Date().toLocaleDateString('sv-SE');   // 내 컴퓨터 시간 기준 YYYY-MM-DD
@@ -72,11 +88,41 @@ export function today() {
 // 원본을 바꾸지 않고, 오늘이 추가된 새 맛집 객체를 돌려준다 (React 상태는 새 객체로 바꿔야 화면이 다시 그려진다)
 export function withVisit(p, day = today()) {
   const visits = p.visits || [];
-  return visits.includes(day) ? p : { ...p, visits: [...visits, day] };
+  return visits.includes(day) ? p : { ...p, visits: [...visits, day].sort() };
+}
+export function validVisitDate(day) {
+  if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
+  const parsed = new Date(`${day}T00:00:00Z`);
+  return !Number.isNaN(parsed.getTime()) && parsed.toISOString().slice(0, 10) === day;
+}
+export function changeVisit(place, previous, day, note = '') {
+  const dates = place.visits || [];
+  if (previous && !dates.includes(previous)) return null;
+  if (day && (!validVisitDate(day) || day > today() || (previous !== day && dates.includes(day)))) return null;
+
+  const visits = dates.filter(date => date !== previous);
+  const visitNotes = { ...place.visitNotes };
+  delete visitNotes[previous];
+  if (day) {
+    visits.push(day);
+    if (note.trim()) visitNotes[day] = note.trim();
+  }
+  return {
+    ...place, status: day ? 'visited' : place.status, visits: visits.sort(),
+    visitNotes: Object.keys(visitNotes).length ? visitNotes : undefined
+  };
+}
+
+function notesForDates(visits, ...notes) {
+  const entries = visits.flatMap(day => {
+    const lines = [...new Set(notes.map(n => n?.[day]).filter(note => typeof note === 'string' && note.trim()))];
+    return lines.length ? [[day, lines.join('\n\n')]] : [];
+  });
+  return entries.length ? Object.fromEntries(entries) : undefined;
 }
 export function visitText(p) {
   if (!p.visits || p.visits.length === 0) return '';
-  const last = p.visits[p.visits.length - 1].slice(5).replace('-', '/');   // '12/10'
+  const last = p.visits.reduce((latest, date) => date > latest ? date : latest, '').slice(5).replace('-', '/');
   return `방문 ${p.visits.length}번 · 마지막 ${last}`;
 }
 
@@ -113,6 +159,7 @@ export function mergePlaces(existing, incoming) {
     tag: location.tag || existing.tag || incoming.tag,
     memo: notes.join('\n\n'),
     visits: visits.length ? visits : undefined,
+    visitNotes: notesForDates(visits, existing.visitNotes, incoming.visitNotes),
     collections: collections.length ? collections : undefined
   };
 }
@@ -139,6 +186,7 @@ export function cleanImported(p) {
     || !Number.isFinite(p.lng) || Math.abs(p.lng) > 180
     || !Object.hasOwn(COLORS, p.status)) return null;
   const collections = cleanCollectionNames(p.collections);
+  const visits = Array.isArray(p.visits) ? [...new Set(p.visits.filter(validVisitDate))].sort() : undefined;
   return {
     id: (typeof p.id === 'string' && p.id) || Number.isSafeInteger(p.id) ? p.id : crypto.randomUUID(),
     name: p.name, status: p.status,
@@ -147,6 +195,7 @@ export function cleanImported(p) {
     kakaoId: /^\d+$/.test(p.kakaoId) ? p.kakaoId : undefined,   // 숫자 id만 받는다
     tag: TAGS.includes(p.tag) ? p.tag : undefined,
     collections: collections.length ? collections : undefined,
-    visits: Array.isArray(p.visits) ? p.visits.filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort() : undefined
+    visits,
+    visitNotes: notesForDates(visits || [], p.visitNotes)
   };
 }

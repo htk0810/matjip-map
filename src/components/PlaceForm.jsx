@@ -1,10 +1,11 @@
 // 맛집 추가·수정 폼. place가 있으면 수정, 없으면 새로 추가(preset은 검색 결과에서 미리 채울 값)
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { TAGS, TAG_ICONS, distance, formatDistance, findDuplicate, cleanCollectionNames } from '../lib/places.js';
+import SearchBox from './SearchBox.jsx';
 
-export default function PlaceForm({ place, preset, latlng, places, collections, initialCollections, onSave, onMerge, onCancel }) {
+export default function PlaceForm({ place, preset, latlng, places, collections, initialCollections, onSave, onMerge, onCancel, onMovePin, onKakaoPosition, moving }) {
   const [name, setName] = useState(place?.name ?? preset?.name ?? '');
-  const [status, setStatus] = useState(place?.status ?? 'visited');
+  const [status, setStatus] = useState(place?.status ?? preset?.status ?? 'visited');
   const [statusChanged, setStatusChanged] = useState(false);
   const [tag, setTag] = useState(place?.tag ?? preset?.tag ?? '');
   const [rating, setRating] = useState(place?.rating ?? 3);
@@ -13,12 +14,18 @@ export default function PlaceForm({ place, preset, latlng, places, collections, 
   const [collectionName, setCollectionName] = useState('');
   const [nameError, setNameError] = useState('');
   const [warnedMatch, setWarnedMatch] = useState(null);
+  const [positionSearch, setPositionSearch] = useState(false);
+  const positionPanel = useRef(null);
+
+  useEffect(() => {
+    if (positionSearch) positionPanel.current?.querySelector('input')?.focus();
+  }, [positionSearch]);
 
   const names = cleanCollectionNames([...selectedCollections, collectionName]);
   const data = { name: name.trim(), status, tag: tag || undefined, rating: Number(rating), memo: memo.trim(),
     collections: names.length ? names : undefined };
   const candidate = {
-    ...place, ...data, lat: latlng[0], lng: latlng[1], kakaoId: place?.kakaoId ?? preset?.kakaoId
+    ...place, ...data, lat: latlng[0], lng: latlng[1], kakaoId: preset?.kakaoId ?? place?.kakaoId
   };
   const duplicate = data.name ? findDuplicate(candidate, places) : undefined;
   const matchKey = duplicate ? JSON.stringify([duplicate.id, candidate.name, ...latlng]) : null;
@@ -44,7 +51,8 @@ export default function PlaceForm({ place, preset, latlng, places, collections, 
   }
 
   return (
-    <form className="place-form" onSubmit={submit} noValidate>
+    <div className="place-editor" inert={moving}>
+    <form id="place-editor-form" className="place-form" onSubmit={submit} noValidate>
       <div className="place-form__head">
         <h2>{place ? '맛집 수정' : '새 맛집 추가'}</h2>
         {!place && <p className="muted">지도를 누르면 위치를 옮길 수 있어요.</p>}
@@ -57,6 +65,19 @@ export default function PlaceForm({ place, preset, latlng, places, collections, 
           onChange={e => { setName(e.target.value); setNameError(''); setWarnedMatch(null); }} />
         {nameError && <p id="placeNameError" className="field__error">{nameError}</p>}
       </div>
+
+      {place && (
+        <fieldset className="form-row">
+          <legend>핀 위치</legend>
+          <div className="btn-row">
+            <button type="button" className="btn btn--secondary" onClick={onMovePin}>지도에서 옮기기</button>
+            <button type="button" className="btn btn--secondary" aria-expanded={positionSearch}
+              onClick={() => setPositionSearch(open => !open)}>카카오 위치 찾기</button>
+          </div>
+          {(latlng[0] !== place.lat || latlng[1] !== place.lng || preset?.kakaoId) &&
+            <p className="muted" role="status">수정 저장을 누르면 새 위치가 적용돼요.</p>}
+        </fieldset>
+      )}
 
       <fieldset className="form-row">
         <legend>분류</legend>
@@ -151,5 +172,15 @@ export default function PlaceForm({ place, preset, latlng, places, collections, 
         <button type="button" className="btn btn--secondary" onClick={onCancel}>취소</button>
       </div>
     </form>
+    {positionSearch && (
+      <section className="position-search notice" aria-label="카카오 위치 검색" ref={positionPanel}>
+        <h3 className="notice__title">새 위치로 사용할 가게</h3>
+        <SearchBox inputId="positionSearchInput" onPick={result => {
+          onKakaoPosition(result);
+          setPositionSearch(false);
+        }} />
+      </section>
+    )}
+    </div>
   );
 }

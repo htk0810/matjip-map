@@ -1,5 +1,18 @@
 const listFields = new Set(['visits', 'collections']);
-const sameValue = (left, right) => JSON.stringify(left) === JSON.stringify(right);
+const locationFields = ['lat', 'lng', 'kakaoId'];
+function sameValue(left, right) {
+  if (left === right) return true;
+  if (!left || !right || typeof left !== 'object' || typeof right !== 'object') return false;
+  if (Array.isArray(left) || Array.isArray(right)) return JSON.stringify(left) === JSON.stringify(right);
+  return [...new Set([...Object.keys(left), ...Object.keys(right)])].every(key => sameValue(left[key], right[key]));
+}
+
+function mergeNote(previous, local, remote) {
+  if (local === previous) return remote;
+  if (remote === previous || !local || !remote || local === remote) return local;
+  const suffix = '\n\n' + local;
+  return remote.endsWith(suffix) ? remote : remote + suffix;
+}
 
 function mergeList(base = [], local = [], remote = []) {
   return [...new Set([...remote, ...local])].filter(value =>
@@ -10,17 +23,25 @@ function mergeRecord(base, local, remote) {
   const merged = { ...remote };
   for (const key of new Set([...Object.keys(base), ...Object.keys(local)])) {
     if (sameValue(base[key], local[key])) continue;
+    if (locationFields.includes(key)) continue;
     if (listFields.has(key)) {
       const values = mergeList(base[key], local[key], remote[key]);
       merged[key] = values.length ? (key === 'visits' ? values.sort() : values) : undefined;
-    } else if (key === 'memo' && !sameValue(base.memo, remote.memo)
-      && local.memo && remote.memo && local.memo !== remote.memo) {
-      const suffix = '\n\n' + local.memo;
-      merged.memo = remote.memo.endsWith(suffix) ? remote.memo : remote.memo + suffix;
-    } else {
+    } else if (key === 'memo') {
+      merged.memo = mergeNote(base.memo, local.memo, remote.memo);
+    } else if (key !== 'visitNotes') {
       merged[key] = local[key];
     }
   }
+  if (locationFields.some(key => !sameValue(base[key], local[key]))) {
+    for (const key of locationFields) merged[key] = local[key];
+  }
+  const notes = (merged.visits || []).flatMap(day => {
+    const note = mergeNote(base.visitNotes?.[day], local.visitNotes?.[day], remote.visitNotes?.[day]);
+    return note ? [[day, note]] : [];
+  });
+  if (notes.length) merged.visitNotes = Object.fromEntries(notes);
+  else delete merged.visitNotes;
   return merged;
 }
 
