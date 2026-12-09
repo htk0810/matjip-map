@@ -32,6 +32,8 @@
     .filters.tags { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px; }
     .filters.tags button { font-size: 12px; padding: 3px 8px; }
     .filters.tags:empty { display: none; }
+    .filters.near { margin-top: 6px; }
+    .filters.near button { font-size: 12px; padding: 3px 8px; }
     ul { list-style: none; padding: 0; }
     li { background: white; border: 1px solid #e5e5e5; border-radius: 8px; padding: 10px; margin-bottom: 8px; cursor: pointer; }
     li:hover { border-color: #999; }
@@ -47,10 +49,16 @@
     .notice { background: #fff8e1; border: 1px solid #f0c36d; border-radius: 8px; padding: 10px; margin-bottom: 10px; font-size: 14px; }
     .notice-buttons { display: flex; gap: 6px; margin-top: 8px; }
     .notice-buttons button { flex: 1; padding: 6px; border-radius: 6px; border: 1px solid #ccc; background: white; cursor: pointer; }
-    .notice-buttons #backupNow { background: #333; color: white; border-color: #333; }
+    .notice-buttons #backupNow, .notice-buttons #sharedAddAll { background: #333; color: white; border-color: #333; }
+    .notice.shared { background: #f3ecfb; border-color: #b59ad6; }
+    #sharedList { margin: 8px 0 0; }
+    #sharedList li { padding: 8px; margin-bottom: 6px; }
+    #sharedList li button { float: right; font-size: 12px; padding: 2px 8px; border: 1px solid #ccc; border-radius: 12px; background: white; cursor: pointer; }
+    li .share { float: right; border: none; background: none; cursor: pointer; }
     .pick { background: #fff4e5; border-color: #f0b46a; font-weight: bold; }
     #pickStatus { font-size: 15px; color: #333; min-height: 1em; }
     li .kakao { display: inline-block; font-size: 13px; margin-top: 4px; color: #1a73e8; }
+    li .again { float: right; margin-top: 2px; font-size: 12px; padding: 2px 8px; border: 1px solid #ccc; border-radius: 12px; background: white; cursor: pointer; }
     li .del { float: right; border: none; background: none; color: #c33; cursor: pointer; }
     .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; }
     form label { display: block; font-size: 13px; margin-top: 6px; }
@@ -88,6 +96,14 @@
 <body>
   <div id="sidebar">
     <button id="sheetHandle" class="handle" aria-label="목록 펼치기/접기"></button>
+    <div id="sharedPanel" class="notice shared" hidden>
+      <b id="sharedTitle"></b>
+      <ul id="sharedList"></ul>
+      <div class="notice-buttons">
+        <button id="sharedAddAll">모두 내 지도에 추가</button>
+        <button id="sharedClose">닫기</button>
+      </div>
+    </div>
     <div id="backupNotice" class="notice" hidden>
       <span id="backupNoticeText"></span>
       <div class="notice-buttons">
@@ -109,6 +125,11 @@
       <button data-filter="want">가고 싶은 곳</button>
     </div>
     <div id="tagFilters" class="filters tags"></div>
+    <div class="filters near">
+      <button data-near="0" class="active">거리 전체</button>
+      <button data-near="1000">1km 이내</button>
+      <button data-near="3000">3km 이내</button>
+    </div>
     <button id="pickBtn" class="locate pick">🎲 오늘 뭐 먹지?</button>
     <p id="pickStatus" class="hint"></p>
     <button id="locate" class="locate">📍 내 위치로 이동</button>
@@ -119,6 +140,8 @@
       <input id="importFile" type="file" accept=".json,application/json" hidden>
     </div>
     <p id="backupStatus" class="hint"></p>
+    <button id="shareListBtn" class="locate">📤 지금 보이는 맛집 공유</button>
+    <p id="shareStatus" class="hint"></p>
     <ul id="list"></ul>
   </div>
   <div id="map"></div>
@@ -134,9 +157,36 @@
 
     const TAGS = ['한식', '중식', '일식', '양식', '분식', '카페', '술집', '기타'];
 
-    // 두 필터를 모두 통과하는 맛집인지
+    let myPos = null;        // 내 위치 [위도, 경도]. "내 위치" 버튼이나 거리 필터를 누르면 채워진다
+    let nearFilter = 0;      // 거리 필터(미터). 0이면 거리 상관없음
+
+    // 내 위치에서 가게까지 거리(미터). 위치를 모르면 null
+    function distanceTo(p) {
+      return myPos ? map.distance(myPos, [p.lat, p.lng]) : null;
+    }
+    function formatDistance(m) {
+      return m < 1000 ? `${Math.round(m / 10) * 10}m` : `${(m / 1000).toFixed(1)}km`;
+    }
+
+    // 모든 필터(상태·음식 종류·거리)를 통과하는 맛집인지
     function matches(p) {
-      return (filter === 'all' || p.status === filter) && (tagFilter === 'all' || p.tag === tagFilter);
+      return (filter === 'all' || p.status === filter)
+        && (tagFilter === 'all' || p.tag === tagFilter)
+        && (!nearFilter || (myPos && distanceTo(p) <= nearFilter));
+    }
+
+    // 방문 기록: p.visits에 방문한 날짜('2026-12-10')를 쌓는다. 같은 날은 한 번만
+    function today() {
+      return new Date().toLocaleDateString('sv-SE');   // 내 컴퓨터 시간 기준 YYYY-MM-DD
+    }
+    function addVisit(p) {
+      p.visits = p.visits || [];
+      if (!p.visits.includes(today())) p.visits.push(today());
+    }
+    function visitText(p) {
+      if (!p.visits || p.visits.length === 0) return '';
+      const last = p.visits[p.visits.length - 1].slice(5).replace('-', '/');   // '12/10'
+      return `방문 ${p.visits.length}번 · 마지막 ${last}`;
     }
 
     // 카카오 업종("음식점 > 술집 > 호프,요리주점")을 우리 태그로 바꾼다. 못 맞추면 빈 값
@@ -169,10 +219,18 @@
       const list = document.getElementById('list');
       list.innerHTML = '';
 
-      places
-        .filter(matches)
-        .forEach(p => {
+      // 거리 필터를 켜면 지도에 반경 원을 그린다
+      if (nearFilter && myPos) {
+        L.circle(myPos, { radius: nearFilter, color: '#2ecc71', weight: 1, fillOpacity: 0.06, interactive: false })
+          .addTo(markerLayer);
+      }
+
+      const shown = places.filter(matches);
+      if (nearFilter && myPos) shown.sort((a, b) => distanceTo(a) - distanceTo(b));   // 가까운 순
+
+      shown.forEach(p => {
           const stars = p.status === 'visited' ? '⭐'.repeat(p.rating) : '';
+          const dist = myPos ? ` · ${formatDistance(distanceTo(p))}` : '';
           const marker = L.circleMarker([p.lat, p.lng], {
             radius: 9, color: 'white', weight: 2, fillColor: COLORS[p.status], fillOpacity: 1
           }).addTo(markerLayer);
@@ -184,16 +242,31 @@
           li.innerHTML = `
             <button class="del" title="삭제">✕</button>
             <button class="del edit" title="수정">✎</button>
+            <button class="share" title="이 맛집 공유">🔗</button>
             <div class="name"><span class="dot" style="background:${COLORS[p.status]}"></span>${escapeHtml(p.name)}</div>
-            <div class="meta">${LABELS[p.status]}${p.tag ? ' · ' + p.tag : ''} ${stars}</div>
+            <div class="meta">${LABELS[p.status]}${p.tag ? ' · ' + p.tag : ''}${dist} ${stars}</div>
+            ${visitText(p) ? `<div class="meta">${visitText(p)}</div>` : ''}
             <div class="meta">${escapeHtml(p.memo)}</div>
-            <a class="kakao" href="${kakaoLink(p)}" target="_blank" rel="noopener">카카오맵에서 보기 ↗</a>`;
+            <a class="kakao" href="${kakaoLink(p)}" target="_blank" rel="noopener">카카오맵에서 보기 ↗</a>
+            ${p.status !== 'visited' ? ''
+              : p.visits?.includes(today()) ? '<button class="again" disabled>✅ 오늘 방문함</button>'
+              : '<button class="again">🔁 또 갔어요</button>'}`;
           li.querySelector('.kakao').onclick = (e) => e.stopPropagation();   // 목록 클릭(지도 이동)과 겹치지 않게
+          const again = li.querySelector('.again');
+          if (again) again.onclick = (e) => {
+            e.stopPropagation();
+            addVisit(p);
+            save(); render();
+          };
           li.onclick = () => { setSheet(false); map.flyTo([p.lat, p.lng], 16); marker.openPopup(); };
           li.querySelector('.edit').onclick = (e) => {
             e.stopPropagation();
             map.flyTo([p.lat, p.lng], 16);
             openForm(L.latLng(p.lat, p.lng), p);
+          };
+          li.querySelector('.share').onclick = (e) => {
+            e.stopPropagation();
+            shareList([p], `"${p.name}"`);
           };
           li.querySelector('.del:not(.edit)').onclick = (e) => {
             e.stopPropagation();
@@ -264,9 +337,13 @@
           tag: form.tag.value || undefined
         };
         if (place) {
+          const becameVisited = place.status !== 'visited' && data.status === 'visited';
           Object.assign(place, data);
+          if (becameVisited) addVisit(place);   // 가고 싶은 곳 → 가본 곳: 오늘을 첫 방문으로
         } else {
-          places.push({ id: Date.now(), ...data, lat: latlng.lat, lng: latlng.lng, kakaoId: preset?.kakaoId });
+          const added = { id: Date.now(), ...data, lat: latlng.lat, lng: latlng.lng, kakaoId: preset?.kakaoId };
+          if (added.status === 'visited') addVisit(added);
+          places.push(added);
         }
         save();
         map.closePopup(popup);
@@ -287,9 +364,9 @@
     document.getElementById('sheetHandle').onclick = () => setSheet(!sidebar.classList.contains('open'));
     document.getElementById('searchInput').addEventListener('focus', () => setSheet(true));
 
-    // 내 위치 버튼: 브라우저에 현재 위치를 물어보고 그곳으로 이동한다
+    // 내 위치 찾기: 브라우저에 현재 위치를 물어보고, 찾으면 초록 점을 찍은 뒤 onFound를 부른다
     let myLocationMarker = null;
-    document.getElementById('locate').onclick = () => {
+    function locateMe(onFound) {
       const status = document.getElementById('locateStatus');
       if (!navigator.geolocation) {
         status.textContent = '이 브라우저는 위치 기능을 지원하지 않아요.';
@@ -298,19 +375,44 @@
       status.textContent = '위치를 찾는 중...';
       navigator.geolocation.getCurrentPosition(
         (pos) => {
-          const here = [pos.coords.latitude, pos.coords.longitude];
+          myPos = [pos.coords.latitude, pos.coords.longitude];
           if (myLocationMarker) myLocationMarker.remove();
-          myLocationMarker = L.circleMarker(here, {
+          myLocationMarker = L.circleMarker(myPos, {
             radius: 7, color: 'white', weight: 3, fillColor: '#2ecc71', fillOpacity: 1
           }).addTo(map).bindPopup('지금 내 위치');
-          setSheet(false);
-          map.flyTo(here, 16);
           status.textContent = '';
+          render();   // 목록에 거리 표시
+          onFound();
         },
         () => { status.textContent = '위치를 가져오지 못했어요. 브라우저의 위치 권한을 확인해 주세요.'; },
         { enableHighAccuracy: true, timeout: 10000 }
       );
-    };
+    }
+
+    document.getElementById('locate').onclick = () => locateMe(() => {
+      setSheet(false);
+      map.flyTo(myPos, 16);
+    });
+
+    // 거리 필터: 위치를 아직 모르면 먼저 찾고 나서 적용한다
+    function applyNear(meters) {
+      nearFilter = meters;
+      document.querySelectorAll('.filters.near button')
+        .forEach(b => b.classList.toggle('active', Number(b.dataset.near) === meters));
+      render();
+      if (meters && myPos) {
+        // 휴대폰 화면에서는 아래 서랍(접힌 높이 140px)에 원이 가리지 않게 여유를 둔다
+        const isPhone = matchMedia('(max-width: 700px)').matches;
+        map.fitBounds(L.latLng(myPos).toBounds(meters * 2), { paddingBottomRight: [0, isPhone ? 140 : 0] });
+      }
+    }
+    document.querySelectorAll('.filters.near button').forEach(btn => {
+      btn.onclick = () => {
+        const meters = Number(btn.dataset.near);
+        if (meters && !myPos) locateMe(() => applyNear(meters));
+        else applyNear(meters);
+      };
+    });
 
     // 필터 버튼 (가본 곳 / 가고 싶은 곳)
     document.querySelectorAll('.filters.status button').forEach(btn => {
@@ -463,7 +565,8 @@
           id: p.id, name: p.name, status: p.status,
           rating: Number(p.rating) || 3, memo: String(p.memo || ''), lat: p.lat, lng: p.lng,
           kakaoId: /^\d+$/.test(p.kakaoId) ? p.kakaoId : undefined,   // 숫자 id만 받는다
-          tag: TAGS.includes(p.tag) ? p.tag : undefined
+          tag: TAGS.includes(p.tag) ? p.tag : undefined,
+          visits: Array.isArray(p.visits) ? p.visits.filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort() : undefined
         })));
         save(); render();
         const skipped = data.length - added.length;
@@ -473,12 +576,140 @@
       }
     };
 
+    // ───── 맛집 공유 링크 ─────
+    // 맛집 정보를 압축해서 링크의 # 뒤에 담는다. # 뒤는 서버로 전송되지 않는다.
+    // 담는 것: [이름, 위도, 경도, 음식 종류, 카카오 장소 id, 메모]. 별점·방문 기록·가본 곳 여부는 뺀다
+    function toBase64Url(bytes) {
+      let bin = '';
+      bytes.forEach(b => { bin += String.fromCharCode(b); });
+      return btoa(bin).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+    }
+    function fromBase64Url(text) {
+      const bin = atob(text.replace(/-/g, '+').replace(/_/g, '/'));
+      return Uint8Array.from(bin, c => c.charCodeAt(0));
+    }
+    async function encodeShare(list) {
+      const rows = list.map(p => [p.name, +p.lat.toFixed(5), +p.lng.toFixed(5), p.tag || '', p.kakaoId || '', p.memo || '']);
+      const stream = new Blob([JSON.stringify(rows)]).stream().pipeThrough(new CompressionStream('deflate-raw'));
+      return toBase64Url(new Uint8Array(await new Response(stream).arrayBuffer()));
+    }
+    async function decodeShare(code) {
+      const stream = new Blob([fromBase64Url(code)]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      const rows = JSON.parse(await new Response(stream).text());
+      if (!Array.isArray(rows)) throw new Error('형식 오류');
+      // 남이 만든 링크일 수 있으니 하나하나 확인하고, 이상한 값은 버린다
+      return rows.slice(0, 300).filter(r => Array.isArray(r)
+          && typeof r[0] === 'string' && r[0].trim() && typeof r[1] === 'number' && typeof r[2] === 'number')
+        .map(r => ({
+          name: r[0].slice(0, 100),
+          lat: r[1], lng: r[2],
+          tag: TAGS.includes(r[3]) ? r[3] : undefined,
+          kakaoId: /^\d+$/.test(r[4]) ? r[4] : undefined,
+          memo: typeof r[5] === 'string' ? r[5].slice(0, 500) : ''
+        }));
+    }
+
+    // 보내기: 휴대폰은 공유 창(카톡 등), 공유 창이 없으면 링크를 복사한다
+    const shareStatus = document.getElementById('shareStatus');
+    async function shareList(list, label) {
+      if (list.length === 0) {
+        shareStatus.textContent = '공유할 맛집이 없어요.';
+        return;
+      }
+      const url = `${location.origin}${location.pathname}#share=${await encodeShare(list)}`;
+      const text = `${label} 맛집 ${list.length}곳을 보냈어요.`;
+      if (navigator.share) {
+        try {
+          await navigator.share({ title: '나의 맛집 지도', text, url });
+          shareStatus.textContent = '';
+          return;
+        } catch (e) {
+          if (e.name === 'AbortError') return;   // 사용자가 공유 창을 닫음
+        }
+      }
+      try {
+        await navigator.clipboard.writeText(url);
+        shareStatus.textContent = `${label} ${list.length}곳 링크를 복사했어요. 카톡 등에 붙여넣어 보내세요.`;
+      } catch {
+        shareStatus.textContent = '링크를 복사하지 못했어요. 브라우저의 클립보드 권한을 확인해 주세요.';
+      }
+    }
+    document.getElementById('shareListBtn').onclick = () => shareList(places.filter(matches), '지금 보이는');
+
+    // 받기: 주소에 #share=가 있으면 친구가 보낸 맛집을 보여주고, 골라서 "가고 싶은 곳"으로 추가한다
+    const sharedLayer = L.layerGroup().addTo(map);
+    function isDuplicate(s) {
+      return places.some(p => (s.kakaoId && p.kakaoId === s.kakaoId)
+        || (p.name === s.name && map.distance([p.lat, p.lng], [s.lat, s.lng]) < 50));
+    }
+    function addShared(s) {
+      if (isDuplicate(s)) return false;
+      places.push({ id: Date.now() + Math.random(), name: s.name, status: 'want', rating: 3,
+        memo: s.memo, lat: s.lat, lng: s.lng, kakaoId: s.kakaoId, tag: s.tag });
+      return true;
+    }
+    function renderShared(shared) {
+      const panel = document.getElementById('sharedPanel');
+      const ul = document.getElementById('sharedList');
+      document.getElementById('sharedTitle').textContent = `📨 친구가 보낸 맛집 ${shared.length}곳`;
+      ul.innerHTML = '';
+      sharedLayer.clearLayers();
+      shared.forEach(s => {
+        const dup = isDuplicate(s);
+        L.circleMarker([s.lat, s.lng], { radius: 9, color: 'white', weight: 2, fillColor: '#8e44ad', fillOpacity: 1 })
+          .addTo(sharedLayer).bindPopup(`<b>${escapeHtml(s.name)}</b> (친구 추천)<br>${escapeHtml(s.memo)}`);
+        const li = document.createElement('li');
+        li.innerHTML = `
+          <button ${dup ? 'disabled' : ''}>${dup ? '이미 있음' : '추가'}</button>
+          <div class="name">${escapeHtml(s.name)}</div>
+          <div class="meta">${s.tag || ''} ${escapeHtml(s.memo)}</div>`;
+        li.onclick = () => { setSheet(false); map.flyTo([s.lat, s.lng], 16); };
+        li.querySelector('button').onclick = (e) => {
+          e.stopPropagation();
+          if (addShared(s)) { save(); render(); }
+          renderShared(shared);
+        };
+        ul.appendChild(li);
+      });
+      document.getElementById('sharedAddAll').disabled = shared.every(isDuplicate);
+      panel.hidden = false;
+    }
+    function closeShared() {
+      document.getElementById('sharedPanel').hidden = true;
+      sharedLayer.clearLayers();
+    }
+    async function handleSharedLink() {
+      if (!location.hash.startsWith('#share=')) return;
+      const code = location.hash.slice('#share='.length);
+      history.replaceState(null, '', location.pathname + location.search);   // 새로고침해도 다시 안 뜨게 주소에서 지운다
+      let shared;
+      try {
+        shared = await decodeShare(code);
+      } catch {
+        shareStatus.textContent = '공유 링크를 읽지 못했어요. 링크가 잘리지 않았는지 확인해 주세요.';
+        return;
+      }
+      if (shared.length === 0) return;
+      renderShared(shared);
+      document.getElementById('sharedAddAll').onclick = () => {
+        const added = shared.filter(addShared).length;
+        save(); render(); renderShared(shared);
+        shareStatus.textContent = `${added}곳을 "가고 싶은 곳"에 추가했어요.`;
+      };
+      document.getElementById('sharedClose').onclick = closeShared;
+      setSheet(true);
+      const bounds = L.latLngBounds(shared.map(s => [s.lat, s.lng]));
+      map.fitBounds(bounds, { maxZoom: 16, padding: [40, 40] });
+    }
+
     // 사용자가 입력한 글자가 HTML로 해석되지 않게 막는다
     function escapeHtml(s) {
       return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
     }
 
     render();
+    handleSharedLink();
+    window.addEventListener('hashchange', handleSharedLink);   // 페이지가 열린 채로 다른 공유 링크를 열어도 받게
   </script>
 </body>
 </html>
