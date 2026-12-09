@@ -4,6 +4,15 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>나의 맛집 지도</title>
+  <!-- 홈 화면에 앱으로 추가: 안드로이드는 manifest.json, 아이폰은 apple-* 설정을 읽는다 -->
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#e74c3c">
+  <link rel="icon" href="icons/icon-192.png">
+  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="맛집지도">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
   <!-- 지도 라이브러리(Leaflet). 키 발급 없이 쓸 수 있다 -->
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
@@ -20,6 +29,9 @@
     .hint { color: #777; font-size: 13px; margin: 0 0 12px; }
     .filters button { border: 1px solid #ccc; background: white; padding: 4px 10px; border-radius: 14px; cursor: pointer; }
     .filters button.active { background: #333; color: white; border-color: #333; }
+    .filters.tags { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px; }
+    .filters.tags button { font-size: 12px; padding: 3px 8px; }
+    .filters.tags:empty { display: none; }
     ul { list-style: none; padding: 0; }
     li { background: white; border: 1px solid #e5e5e5; border-radius: 8px; padding: 10px; margin-bottom: 8px; cursor: pointer; }
     li:hover { border-color: #999; }
@@ -32,6 +44,10 @@
     #searchResults li { background: #fffbe8; }
     .backup { display: flex; gap: 6px; }
     .backup .locate { margin-top: 0; }
+    .notice { background: #fff8e1; border: 1px solid #f0c36d; border-radius: 8px; padding: 10px; margin-bottom: 10px; font-size: 14px; }
+    .notice-buttons { display: flex; gap: 6px; margin-top: 8px; }
+    .notice-buttons button { flex: 1; padding: 6px; border-radius: 6px; border: 1px solid #ccc; background: white; cursor: pointer; }
+    .notice-buttons #backupNow { background: #333; color: white; border-color: #333; }
     .pick { background: #fff4e5; border-color: #f0b46a; font-weight: bold; }
     #pickStatus { font-size: 15px; color: #333; min-height: 1em; }
     li .kakao { display: inline-block; font-size: 13px; margin-top: 4px; color: #1a73e8; }
@@ -72,6 +88,13 @@
 <body>
   <div id="sidebar">
     <button id="sheetHandle" class="handle" aria-label="목록 펼치기/접기"></button>
+    <div id="backupNotice" class="notice" hidden>
+      <span id="backupNoticeText"></span>
+      <div class="notice-buttons">
+        <button id="backupNow">지금 백업</button>
+        <button id="backupLater">나중에</button>
+      </div>
+    </div>
     <h1>🍜 나의 맛집 지도</h1>
     <p class="hint">가게를 검색하거나 지도를 클릭해서 맛집을 추가하세요.</p>
     <form id="searchForm" class="search">
@@ -80,11 +103,12 @@
     </form>
     <p id="searchStatus" class="hint"></p>
     <ul id="searchResults"></ul>
-    <div class="filters">
+    <div class="filters status">
       <button data-filter="all" class="active">전체</button>
       <button data-filter="visited">가본 곳</button>
       <button data-filter="want">가고 싶은 곳</button>
     </div>
+    <div id="tagFilters" class="filters tags"></div>
     <button id="pickBtn" class="locate pick">🎲 오늘 뭐 먹지?</button>
     <p id="pickStatus" class="hint"></p>
     <button id="locate" class="locate">📍 내 위치로 이동</button>
@@ -105,7 +129,23 @@
 
     // 저장된 맛집 불러오기 (브라우저 localStorage)
     let places = JSON.parse(localStorage.getItem('places') || '[]');
-    let filter = 'all';
+    let filter = 'all';      // 가본 곳 / 가고 싶은 곳
+    let tagFilter = 'all';   // 음식 종류
+
+    const TAGS = ['한식', '중식', '일식', '양식', '분식', '카페', '술집', '기타'];
+
+    // 두 필터를 모두 통과하는 맛집인지
+    function matches(p) {
+      return (filter === 'all' || p.status === filter) && (tagFilter === 'all' || p.tag === tagFilter);
+    }
+
+    // 카카오 업종("음식점 > 술집 > 호프,요리주점")을 우리 태그로 바꾼다. 못 맞추면 빈 값
+    function tagFromCategory(category) {
+      const parts = (category || '').split('>').map(s => s.trim());
+      for (const t of TAGS) if (parts.includes(t)) return t;
+      if (parts.includes('간식') || parts.includes('제과,베이커리')) return '카페';
+      return parts[0] === '음식점' ? '기타' : '';
+    }
 
     // 지도 만들기 (서울 시청 중심)
     const map = L.map('map').setView([37.5665, 126.9780], 13);
@@ -119,16 +159,18 @@
 
     function save() {
       localStorage.setItem('places', JSON.stringify(places));
+      checkBackup();
     }
 
     // 지도 위 핀과 왼쪽 목록을 다시 그린다
     function render() {
+      renderTagFilters();
       markerLayer.clearLayers();
       const list = document.getElementById('list');
       list.innerHTML = '';
 
       places
-        .filter(p => filter === 'all' || p.status === filter)
+        .filter(matches)
         .forEach(p => {
           const stars = p.status === 'visited' ? '⭐'.repeat(p.rating) : '';
           const marker = L.circleMarker([p.lat, p.lng], {
@@ -143,7 +185,7 @@
             <button class="del" title="삭제">✕</button>
             <button class="del edit" title="수정">✎</button>
             <div class="name"><span class="dot" style="background:${COLORS[p.status]}"></span>${escapeHtml(p.name)}</div>
-            <div class="meta">${LABELS[p.status]} ${stars}</div>
+            <div class="meta">${LABELS[p.status]}${p.tag ? ' · ' + p.tag : ''} ${stars}</div>
             <div class="meta">${escapeHtml(p.memo)}</div>
             <a class="kakao" href="${kakaoLink(p)}" target="_blank" rel="noopener">카카오맵에서 보기 ↗</a>`;
           li.querySelector('.kakao').onclick = (e) => e.stopPropagation();   // 목록 클릭(지도 이동)과 겹치지 않게
@@ -183,6 +225,12 @@
             <option value="want">가고 싶은 곳</option>
           </select>
         </label>
+        <label>음식 종류
+          <select name="tag">
+            <option value="">선택 안 함</option>
+            ${TAGS.map(t => `<option>${t}</option>`).join('')}
+          </select>
+        </label>
         <label>별점 (가본 곳만)
           <select name="rating">
             <option>5</option><option>4</option><option selected>3</option><option>2</option><option>1</option>
@@ -197,8 +245,10 @@
         form.status.value = place.status;
         form.rating.value = place.rating;
         form.memo.value = place.memo;
+        form.tag.value = place.tag || '';
       } else if (preset) {
         form.name.value = preset.name;
+        form.tag.value = preset.tag || '';
       }
 
       const popup = L.popup().setLatLng(latlng).setContent(form).openOn(map);
@@ -210,7 +260,8 @@
           name: form.name.value.trim(),
           status: form.status.value,
           rating: Number(form.rating.value),
-          memo: form.memo.value.trim()
+          memo: form.memo.value.trim(),
+          tag: form.tag.value || undefined
         };
         if (place) {
           Object.assign(place, data);
@@ -261,14 +312,30 @@
       );
     };
 
-    // 필터 버튼
-    document.querySelectorAll('.filters button').forEach(btn => {
+    // 필터 버튼 (가본 곳 / 가고 싶은 곳)
+    document.querySelectorAll('.filters.status button').forEach(btn => {
       btn.onclick = () => {
         filter = btn.dataset.filter;
-        document.querySelectorAll('.filters button').forEach(b => b.classList.toggle('active', b === btn));
+        document.querySelectorAll('.filters.status button').forEach(b => b.classList.toggle('active', b === btn));
         render();
       };
     });
+
+    // 음식 종류 필터: 실제로 쓰고 있는 태그만 버튼으로 보여준다
+    function renderTagFilters() {
+      const used = TAGS.filter(t => places.some(p => p.tag === t));
+      if (!used.includes(tagFilter)) tagFilter = 'all';   // 그 태그의 맛집이 다 지워졌으면 전체로
+      const box = document.getElementById('tagFilters');
+      box.innerHTML = '';
+      if (used.length === 0) return;
+      ['all', ...used].forEach(t => {
+        const btn = document.createElement('button');
+        btn.textContent = t === 'all' ? '모든 종류' : t;
+        btn.classList.toggle('active', t === tagFilter);
+        btn.onclick = () => { tagFilter = t; render(); };
+        box.appendChild(btn);
+      });
+    }
 
     // 가게 검색: 카카오 장소 검색으로 찾고, 결과를 누르면 그 자리에 추가 폼을 띄운다
     const searchStatus = document.getElementById('searchStatus');
@@ -308,7 +375,7 @@
             const latlng = L.latLng(Number(r.y), Number(r.x));
             setSheet(false);
             map.flyTo(latlng, 17);
-            openForm(latlng, null, { name: r.place_name, kakaoId: r.id });
+            openForm(latlng, null, { name: r.place_name, kakaoId: r.id, tag: tagFromCategory(r.category_name) });
           };
           searchResults.appendChild(li);
         });
@@ -319,9 +386,11 @@
     const pickBtn = document.getElementById('pickBtn');
     const pickStatus = document.getElementById('pickStatus');
     pickBtn.onclick = () => {
-      const pool = places.filter(p => filter === 'all' || p.status === filter);
+      const pool = places.filter(matches);
       if (pool.length === 0) {
-        pickStatus.textContent = '고를 맛집이 없어요. 먼저 맛집을 추가해 주세요.';
+        pickStatus.textContent = places.length
+          ? '지금 고른 필터에 맞는 맛집이 없어요. 필터를 바꿔 보세요.'
+          : '고를 맛집이 없어요. 먼저 맛집을 추가해 주세요.';
         return;
       }
       pickBtn.disabled = true;
@@ -349,7 +418,32 @@
       a.click();
       URL.revokeObjectURL(a.href);
       backupStatus.textContent = `${places.length}곳을 파일로 내보냈어요.`;
+      localStorage.setItem('lastBackup', Date.now());
+      checkBackup();
     };
+
+    // 백업 알림: 맛집이 있는데 백업한 적이 없거나 14일이 지났으면 맨 위에 알린다.
+    // "나중에"를 누르면 3일 동안 다시 띄우지 않는다
+    const DAY = 24 * 60 * 60 * 1000;
+    function checkBackup() {
+      const notice = document.getElementById('backupNotice');
+      const last = Number(localStorage.getItem('lastBackup')) || 0;
+      const snoozedUntil = Number(localStorage.getItem('backupSnoozeUntil')) || 0;
+      const now = Date.now();
+      const due = places.length > 0 && now - last > 14 * DAY && now > snoozedUntil;
+      notice.hidden = !due;
+      if (due) {
+        document.getElementById('backupNoticeText').textContent = last
+          ? `💾 마지막 백업이 ${Math.floor((now - last) / DAY)}일 전이에요. 브라우저 데이터를 지우면 맛집 기록도 사라져요.`
+          : '💾 아직 백업한 적이 없어요. 브라우저 데이터를 지우면 맛집 기록도 사라져요.';
+      }
+    }
+    document.getElementById('backupNow').onclick = () => document.getElementById('exportBtn').click();
+    document.getElementById('backupLater').onclick = () => {
+      localStorage.setItem('backupSnoozeUntil', Date.now() + 3 * DAY);
+      checkBackup();
+    };
+    checkBackup();
 
     // 가져오기: 내보낸 파일을 읽어 지금 기록에 합친다 (이미 있는 맛집은 건너뜀)
     const importFile = document.getElementById('importFile');
@@ -368,7 +462,8 @@
         places.push(...added.map(p => ({
           id: p.id, name: p.name, status: p.status,
           rating: Number(p.rating) || 3, memo: String(p.memo || ''), lat: p.lat, lng: p.lng,
-          kakaoId: /^\d+$/.test(p.kakaoId) ? p.kakaoId : undefined   // 숫자 id만 받는다
+          kakaoId: /^\d+$/.test(p.kakaoId) ? p.kakaoId : undefined,   // 숫자 id만 받는다
+          tag: TAGS.includes(p.tag) ? p.tag : undefined
         })));
         save(); render();
         const skipped = data.length - added.length;

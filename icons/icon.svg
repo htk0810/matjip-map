@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <rect width="512" height="512" fill="#e74c3c"/>
+  <!-- 지도 핀 -->
+  <path d="M256 70c-75 0-136 61-136 136 0 100 136 236 136 236s136-136 136-236c0-75-61-136-136-136z" fill="#ffffff"/>
+  <!-- 젓가락 -->
+  <rect x="270" y="112" width="12" height="110" rx="6" fill="#8d5524" transform="rotate(20 276 167)"/>
+  <rect x="294" y="112" width="12" height="110" rx="6" fill="#8d5524" transform="rotate(28 300 167)"/>
+  <!-- 그릇 -->
+  <path d="M176 210h160c0 52-36 86-80 86s-80-34-80-86z" fill="#e74c3c"/>
+  <rect x="226" y="292" width="60" height="12" rx="6" fill="#e74c3c"/>
+  <!-- 면 -->
+  <path d="M196 210c10-16 20-16 30 0s20 16 30 0 20-16 30 0 20 16 30 0" stroke="#f5b041" stroke-width="10" fill="none" stroke-linecap="round"/>
+</svg>
