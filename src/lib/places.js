@@ -134,11 +134,16 @@ export function kakaoLink(p) {
 
 // 가져오기 파일 한 줄을 검사해서 안전한 맛집 객체로 바꾼다. 쓸 수 없으면 null
 export function cleanImported(p) {
-  if (!p || typeof p.name !== 'string' || typeof p.lat !== 'number' || typeof p.lng !== 'number' || !COLORS[p.status]) return null;
+  if (!p || typeof p.name !== 'string' || !p.name.trim()
+    || !Number.isFinite(p.lat) || Math.abs(p.lat) > 90
+    || !Number.isFinite(p.lng) || Math.abs(p.lng) > 180
+    || !Object.hasOwn(COLORS, p.status)) return null;
   const collections = cleanCollectionNames(p.collections);
   return {
-    id: p.id, name: p.name, status: p.status,
-    rating: Number(p.rating) || 3, memo: String(p.memo || ''), lat: p.lat, lng: p.lng,
+    id: (typeof p.id === 'string' && p.id) || Number.isSafeInteger(p.id) ? p.id : crypto.randomUUID(),
+    name: p.name, status: p.status,
+    rating: Math.min(5, Math.max(1, Math.round(Number(p.rating) || 3))),
+    memo: String(p.memo || ''), lat: p.lat, lng: p.lng,
     kakaoId: /^\d+$/.test(p.kakaoId) ? p.kakaoId : undefined,   // 숫자 id만 받는다
     tag: TAGS.includes(p.tag) ? p.tag : undefined,
     collections: collections.length ? collections : undefined,

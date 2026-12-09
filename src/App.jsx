@@ -13,15 +13,19 @@ import Filters from './components/Filters.jsx';
 import PlaceList from './components/PlaceList.jsx';
 import PlaceForm from './components/PlaceForm.jsx';
 import StatsDialog from './components/StatsDialog.jsx';
+import SyncControls from './components/SyncControls.jsx';
 import { SharedNotice, BackupNotice } from './components/Notices.jsx';
+import { reconcilePlaces } from './lib/placeSync.js';
+import usePlaceLibrary from './usePlaceLibrary.js';
 
 const DAY = 24 * 60 * 60 * 1000;
 const isPhone = () => matchMedia('(max-width: 700px)').matches;
 const readNumber = key => Number(localStorage.getItem(key)) || 0;
 
 export default function App() {
-  // 저장된 맛집 불러오기 (브라우저 localStorage). 예전 앱과 같은 'places' 칸을 그대로 쓴다
-  const [places, setPlaces] = useState(() => JSON.parse(localStorage.getItem('places') || '[]'));
+  const library = usePlaceLibrary();
+  const { places, setPlaces } = library;
+  const owner = library.account?.id;
   const [filters, setFilters] = useState(ALL_FILTERS);
   const [searchScope, setSearchScope] = useState('kakao');
   const [savedQuery, setSavedQuery] = useState('');
@@ -40,6 +44,15 @@ export default function App() {
   const markerRefs = useRef({});                      // 맛집 id → 지도 핀 (말풍선을 열 때 씀)
   const importInput = useRef(null);
   const panelBody = useRef(null);
+  const framedLibrary = useRef(null);
+
+  useEffect(() => {
+    setForm(null);
+    setSavedQuery('');
+    setPickIds([]);
+    setFilters(ALL_FILTERS);
+    setSelectedCollection('');
+  }, [owner]);
 
   // 처음 열 때 한 번만 패널이 살짝 떠오르며 나타난다 (움직임 줄이기 설정이면 생략)
   useEffect(() => {
@@ -50,14 +63,14 @@ export default function App() {
     );
   }, []);
 
-  useEffect(() => { localStorage.setItem('places', JSON.stringify(places)); }, [places]);
-
-  // 처음 열면 저장한 맛집이 모두 보이게 지도를 맞춘다 (공유 링크로 열었으면 그쪽이 우선)
+  // 처음 받은 계정 기록도 지도에 들어오게 맞춘다.
   useEffect(() => {
-    if (!map || places.length === 0 || location.hash.startsWith('#share=')) return;
+    if (!map || !places.length || (framedLibrary.current?.map === map && framedLibrary.current.owner === owner)) return;
+    framedLibrary.current = { map, owner };
+    if (shared || location.hash.startsWith('#share=')) return;
     map.fitBounds(L.latLngBounds(places.map(p => [p.lat, p.lng])),
       { maxZoom: 15, padding: [48, 48], paddingBottomRight: [0, isPhone() ? 180 : 0] });
-  }, [map]);   // eslint-disable-line react-hooks/exhaustive-deps
+  }, [map, owner, places, shared]);
 
   // 고른 음식 종류의 맛집이 다 지워졌으면 그 필터는 "모든 종류"로 본다
   const tagInUse = filters.tag === 'all' || places.some(p => p.tag === filters.tag);
@@ -92,12 +105,17 @@ export default function App() {
   function savePlace(data) {
     let saved;
     if (form.place) {
-      const becameVisited = form.place.status !== 'visited' && data.status === 'visited';
+      const current = places.find(p => p.id === form.place.id);
+      if (!current) {
+        setForm(null);
+        return setMessage('다른 기기에서 이 맛집을 삭제했어요.');
+      }
       saved = { ...form.place, ...data };
-      if (becameVisited) saved = withVisit(saved);   // 가고 싶은 곳 → 가본 곳: 오늘을 첫 방문으로
+      if (form.place.status !== 'visited' && saved.status === 'visited') saved = withVisit(saved);
+      [saved] = reconcilePlaces([form.place], [saved], [current]);
       setPlaces(ps => ps.map(p => (p.id === saved.id ? saved : p)));
     } else {
-      saved = { id: Date.now(), ...data, lat: form.latlng[0], lng: form.latlng[1], kakaoId: form.preset?.kakaoId };
+      saved = { id: crypto.randomUUID(), ...data, lat: form.latlng[0], lng: form.latlng[1], kakaoId: form.preset?.kakaoId };
       if (saved.status === 'visited') saved = withVisit(saved);
       setPlaces(ps => [...ps, saved]);
     }
@@ -111,7 +129,13 @@ export default function App() {
   }
   function mergePlace(target, incoming) {
     const sourceId = form.place?.id;
-    const merged = mergePlaces(target, incoming);
+    const current = places.find(p => p.id === sourceId);
+    if (form.place && !current) {
+      setForm(null);
+      return setMessage('다른 기기에서 이 맛집을 삭제했어요.');
+    }
+    const [source] = current ? reconcilePlaces([form.place], [incoming], [current]) : [incoming];
+    const merged = mergePlaces(target, source);
     setPlaces(ps => ps.filter(p => sourceId === undefined || p.id !== sourceId)
       .map(p => p.id === target.id ? merged : p));
     revealSavedPlace(merged);
@@ -220,8 +244,8 @@ export default function App() {
     return () => window.removeEventListener('hashchange', handleSharedLink);
   }, [map]);
 
-  function toPlace(s, i = 0) {
-    return { id: Date.now() + i, name: s.name, status: 'want', rating: 3, memo: s.memo, lat: s.lat, lng: s.lng, kakaoId: s.kakaoId, tag: s.tag };
+  function toPlace(s) {
+    return { id: crypto.randomUUID(), name: s.name, status: 'want', rating: 3, memo: s.memo, lat: s.lat, lng: s.lng, kakaoId: s.kakaoId, tag: s.tag };
   }
   function addShared(s) {
     if (!isDuplicate(s, places)) setPlaces(ps => [...ps, toPlace(s)]);
@@ -247,15 +271,25 @@ export default function App() {
     setMessage(`${places.length}곳을 파일로 내보냈어요.`);
   }
   async function importPlaces(ev) {
+    const activeOwner = owner;
     const file = ev.target.files[0];
     ev.target.value = '';   // 같은 파일을 다시 골라도 동작하게
     if (!file) return;
     try {
       const data = JSON.parse(await file.text());
       if (!Array.isArray(data)) throw new Error();
-      const ids = new Set(places.map(p => p.id));
-      const added = data.map(cleanImported).filter(p => p && !ids.has(p.id));
-      setPlaces(ps => [...ps, ...added]);
+      const incoming = data.map(cleanImported).filter(Boolean);
+      let added = [];
+      const applied = setPlaces(ps => {
+        const ids = new Set(ps.map(p => p.id));
+        added = incoming.filter(p => {
+          if (ids.has(p.id)) return false;
+          ids.add(p.id);
+          return true;
+        });
+        return [...ps, ...added];
+      }, activeOwner ?? null);
+      if (!applied) return;
       const skipped = data.length - added.length;
       setMessage(`${added.length}곳을 가져왔어요.` + (skipped ? ` (이미 있거나 잘못된 ${skipped}곳은 건너뜀)` : ''));
     } catch {
@@ -370,6 +404,7 @@ export default function App() {
               onFocus={focusPlace} onEdit={p => { focusPlace(p, false); openForm([p.lat, p.lng], p); }}
               onShare={p => shareList([p], `“${p.name}”`)} onDelete={deletePlace} onAgain={visitAgain} />
 
+            <SyncControls {...library} />
             <footer className="backup">
               <span className="muted">기록 백업</span>
               <button type="button" className="link-button" onClick={exportPlaces}>내보내기</button>
