@@ -16,7 +16,8 @@ function distanceTo(p) {
   return myPos ? map.distance(myPos, [p.lat, p.lng]) : null;
 }
 function formatDistance(m) {
-  return m < 1000 ? `${Math.round(m / 10) * 10}m` : `${(m / 1000).toFixed(1)}km`;
+  const rounded = Math.round(m / 10) * 10;   // 먼저 반올림해야 995m가 "1000m"로 나오지 않는다
+  return rounded < 1000 ? `${rounded}m` : `${(m / 1000).toFixed(1)}km`;
 }
 
 // 모든 필터(상태·음식 종류·거리)를 통과하는 맛집인지
