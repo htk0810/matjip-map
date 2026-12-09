@@ -2,95 +2,23 @@
 <html lang="ko">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>나의 맛집 지도</title>
+  <meta name="description" content="가본 곳과 가고 싶은 맛집을 지도에 모아두는 개인 맛집 지도">
   <!-- 홈 화면에 앱으로 추가: 안드로이드는 manifest.json, 아이폰은 apple-* 설정을 읽는다 -->
-  <link rel="manifest" href="manifest.json">
-  <meta name="theme-color" content="#e74c3c">
-  <link rel="icon" href="icons/icon-192.png">
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+  <link rel="manifest" href="./manifest.json">
+  <meta name="theme-color" content="#faf8f5">
+  <link rel="icon" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/apple-touch-icon.png">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-title" content="맛집지도">
   <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <!-- 지도 라이브러리(Leaflet). 키 발급 없이 쓸 수 있다 -->
-  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
-  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
   <!-- 카카오 장소 검색. 이 JavaScript 키는 등록한 도메인(localhost:5500, htk0810.github.io)에서만 작동한다 -->
   <script src="https://dapi.kakao.com/v2/maps/sdk.js?appkey=7a516304b30192229f7023d18e72ca88&libraries=services&autoload=false"></script>
-  <link rel="stylesheet" href="css/style.css">
 </head>
 <body>
-  <div id="sidebar">
-    <button id="sheetHandle" class="handle" aria-label="목록 펼치기/접기"></button>
-    <div id="sharedPanel" class="notice shared" hidden>
-      <b id="sharedTitle"></b>
-      <ul id="sharedList"></ul>
-      <div class="notice-buttons">
-        <button id="sharedAddAll">모두 내 지도에 추가</button>
-        <button id="sharedClose">닫기</button>
-      </div>
-    </div>
-    <div id="backupNotice" class="notice" hidden>
-      <span id="backupNoticeText"></span>
-      <div class="notice-buttons">
-        <button id="backupNow">지금 백업</button>
-        <button id="backupLater">나중에</button>
-      </div>
-    </div>
-    <h1>🍜 나의 맛집 지도</h1>
-    <p class="hint">가게를 검색하거나 지도를 클릭해서 맛집을 추가하세요.</p>
-    <form id="searchForm" class="search">
-      <input id="searchInput" placeholder="예: 을지로 노가리" autocomplete="off">
-      <button type="submit">검색</button>
-    </form>
-    <p id="searchStatus" class="hint"></p>
-    <ul id="searchResults"></ul>
-    <div class="filters status">
-      <button data-filter="all" class="active">전체</button>
-      <button data-filter="visited">가본 곳</button>
-      <button data-filter="want">가고 싶은 곳</button>
-    </div>
-    <div id="tagFilters" class="filters tags"></div>
-    <div class="filters near">
-      <button data-near="0" class="active">거리 전체</button>
-      <button data-near="1000">1km 이내</button>
-      <button data-near="3000">3km 이내</button>
-    </div>
-    <button id="pickBtn" class="locate pick">🎲 오늘 뭐 먹지?</button>
-    <p id="pickStatus" class="hint"></p>
-    <button id="statsBtn" class="locate">📊 나의 맛집 통계</button>
-    <button id="locate" class="locate">📍 내 위치로 이동</button>
-    <p id="locateStatus" class="hint"></p>
-    <div class="backup">
-      <button id="exportBtn" class="locate">⬇️ 내보내기</button>
-      <button id="importBtn" class="locate">⬆️ 가져오기</button>
-      <input id="importFile" type="file" accept=".json,application/json" hidden>
-    </div>
-    <p id="backupStatus" class="hint"></p>
-    <button id="shareListBtn" class="locate">📤 지금 보이는 맛집 공유</button>
-    <p id="shareStatus" class="hint"></p>
-    <ul id="list"></ul>
-  </div>
-  <div id="map"></div>
-  <div id="statsOverlay" class="stats-overlay" hidden>
-    <div class="stats-card">
-      <button id="statsClose" class="stats-close" aria-label="닫기">✕</button>
-      <h2>📊 나의 맛집 통계</h2>
-      <div id="statsBody"></div>
-    </div>
-  </div>
-
-  <!-- 순서가 중요하다: 뒤 파일이 앞 파일의 변수(map, places 등)를 쓴다 -->
-  <script src="js/util.js"></script>
-  <script src="js/data.js"></script>
-  <script src="js/map.js"></script>
-  <script src="js/ui.js"></script>
-  <script src="js/search.js"></script>
-  <script src="js/pick.js"></script>
-  <script src="js/stats.js"></script>
-  <script src="js/backup.js"></script>
-  <script src="js/share.js"></script>
-  <script src="js/main.js"></script>
+  <div id="root"></div>
+  <script type="module" src="/src/main.jsx"></script>
 </body>
 </html>
