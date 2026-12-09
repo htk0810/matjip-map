@@ -25,6 +25,7 @@ function ClickCatcher({ onMapClick }) {
     popupclose: () => { lastPopupClose.current = Date.now(); },
     click: (e) => {
       if (Date.now() - lastPopupClose.current < 400) return;
+      if (document.querySelector('details.more[open]')) return;  // 목록의 ⋯ 메뉴를 닫으려고 누른 것
       onMapClick([e.latlng.lat, e.latlng.lng]);
     }
   });

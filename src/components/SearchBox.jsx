@@ -1,6 +1,13 @@
 // 가게 검색: 카카오 장소 검색으로 찾고, 결과를 누르면 onPick(결과)
 import { useRef, useState } from 'react';
-import { findDuplicate, formatDistance, groupKakaoResults } from '../lib/places.js';
+import { findDuplicate, formatDistance, groupKakaoResults, tagFromCategory, TAG_ICONS } from '../lib/places.js';
+
+// 카카오 분류 "음식점 > 카페 > 커피전문점 > 스타벅스"에서 세 번째 칸(없으면 그 앞)만 보여 준다.
+// 마지막 칸은 체인 이름일 때가 많아 가게 이름과 겹친다
+const lastCategory = category => {
+  const parts = (category || '').split('>').map(part => part.trim()).filter(Boolean);
+  return parts[2] || parts[1] || parts[0] || '';
+};
 
 export function SearchResults({ results, places, onPick, onQuickSave, onOpenSaved }) {
   return (
@@ -14,23 +21,25 @@ export function SearchResults({ results, places, onPick, onQuickSave, onOpenSave
           <li key={result.id} className="search-result">
             <button type="button" className="result" onClick={() => saved ? onOpenSaved(saved, 'map') : onPick(result)}
               aria-label={saved ? `${result.place_name} 지도에서 보기` : undefined}>
-              <span className="result__name">
-                {result.place_name}
-                <span className="saved" aria-live="polite">{saved ? '✓ 저장됨' : ''}</span>
+              <span className="result__icon" aria-hidden="true">{TAG_ICONS[tagFromCategory(result.category_name)] || '📍'}</span>
+              <span className="result__text">
+                <span className="result__name">
+                  {result.place_name}
+                  {saved && <span className="badge badge--saved">저장됨</span>}
+                </span>
+                <span className="result__meta">
+                  {[lastCategory(result.category_name), result.distanceMeters != null && formatDistance(result.distanceMeters)].filter(Boolean).join(' · ')}
+                </span>
+                <span className="result__addr">{result.road_address_name || result.address_name}</span>
               </span>
-              <span className="result__meta">
-                {[result.distanceMeters != null && formatDistance(result.distanceMeters),
-                  result.road_address_name || result.address_name].filter(Boolean).join(' · ')}
-              </span>
-              <span className="result__meta">{result.category_name}</span>
             </button>
             {saved ? (
               <button type="button" className="tool search-result__save" onClick={() => onOpenSaved(saved, 'list')}
-                aria-label={`${result.place_name} 내 맛집에서 보기`}>내 맛집에서 보기</button>
+                aria-label={`${result.place_name} 내 맛집에서 보기`}>보기</button>
             ) : onQuickSave && (
-              <button type="button" className="tool search-result__save" onClick={() => onQuickSave(result)}
+              <button type="button" className="tool search-result__save search-result__save--add" onClick={() => onQuickSave(result)}
                 aria-label={`${result.place_name} ${match ? '중복 확인' : '가고 싶은 곳에 저장'}`}>
-                {match ? '확인' : '+ 저장'}
+                {match ? '확인' : '저장'}
               </button>
             )}
           </li>
