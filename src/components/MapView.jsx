@@ -23,7 +23,7 @@ function ClickCatcher({ onMapClick }) {
 }
 
 export default function MapView({
-  setMap, places, markerRefs, myPos, near, draft, shared, onMapClick, onEdit
+  setMap, places, pickIds, markerRefs, myPos, near, draft, shared, onMapClick, onEdit
 }) {
   return (
     <MapContainer center={[37.5665, 126.978]} zoom={13} ref={setMap} className="map" zoomControl={false}>
@@ -43,7 +43,8 @@ export default function MapView({
         <Marker
           key={p.id}
           position={[p.lat, p.lng]}
-          icon={pinIcon(COLORS[p.status], TAG_ICONS[p.tag] || NO_TAG_ICON)}
+          icon={pinIcon(COLORS[p.status], TAG_ICONS[p.tag] || NO_TAG_ICON, pickIds.has(p.id) ? 'pin--pick' : '')}
+          zIndexOffset={pickIds.has(p.id) ? 1000 : 0}
           title={p.name}
           ref={el => { if (el) markerRefs.current[p.id] = el; else delete markerRefs.current[p.id]; }}
         >

@@ -1,31 +1,44 @@
 // 맛집 추가·수정 폼. place가 있으면 수정, 없으면 새로 추가(preset은 검색 결과에서 미리 채울 값)
 import { useState } from 'react';
-import { TAGS, TAG_ICONS, distance, formatDistance, findDuplicate } from '../lib/places.js';
+import { TAGS, TAG_ICONS, distance, formatDistance, findDuplicate, cleanCollectionNames } from '../lib/places.js';
 
-export default function PlaceForm({ place, preset, latlng, places, onSave, onCancel }) {
+export default function PlaceForm({ place, preset, latlng, places, collections, initialCollections, onSave, onMerge, onCancel }) {
   const [name, setName] = useState(place?.name ?? preset?.name ?? '');
   const [status, setStatus] = useState(place?.status ?? 'visited');
+  const [statusChanged, setStatusChanged] = useState(false);
   const [tag, setTag] = useState(place?.tag ?? preset?.tag ?? '');
   const [rating, setRating] = useState(place?.rating ?? 3);
   const [memo, setMemo] = useState(place?.memo ?? '');
+  const [selectedCollections, setSelectedCollections] = useState(initialCollections);
+  const [collectionName, setCollectionName] = useState('');
   const [nameError, setNameError] = useState('');
-  const [duplicate, setDuplicate] = useState(null);   // 한 번 경고한 중복 가게. 다시 누르면 그대로 저장
+  const [warnedMatch, setWarnedMatch] = useState(null);
+
+  const names = cleanCollectionNames([...selectedCollections, collectionName]);
+  const data = { name: name.trim(), status, tag: tag || undefined, rating: Number(rating), memo: memo.trim(),
+    collections: names.length ? names : undefined };
+  const candidate = {
+    ...place, ...data, lat: latlng[0], lng: latlng[1], kakaoId: place?.kakaoId ?? preset?.kakaoId
+  };
+  const duplicate = data.name ? findDuplicate(candidate, places) : undefined;
+  const matchKey = duplicate ? JSON.stringify([duplicate.id, candidate.name, ...latlng]) : null;
+  const showDuplicate = duplicate && (place || warnedMatch === matchKey);
+
+  function addCollection() {
+    setSelectedCollections(names);
+    setCollectionName('');
+  }
 
   function submit(ev) {
     ev.preventDefault();
-    if (!name.trim()) {
+    if (!data.name) {
       setNameError('가게 이름을 적어 주세요.');
       document.getElementById('placeName').focus();
       return;
     }
-    const data = { name: name.trim(), status, tag: tag || undefined, rating: Number(rating), memo: memo.trim() };
-    if (!place && !duplicate) {
-      // 이미 저장한 가게 같으면 한 번 알려주고, 저장을 한 번 더 누르면 그대로 추가한다
-      const dup = findDuplicate({ ...data, lat: latlng[0], lng: latlng[1], kakaoId: preset?.kakaoId }, places);
-      if (dup) {
-        setDuplicate(dup);
-        return;
-      }
+    if (!place && duplicate && !showDuplicate) {
+      setWarnedMatch(matchKey);
+      return;
     }
     onSave(data);
   }
@@ -41,7 +54,7 @@ export default function PlaceForm({ place, preset, latlng, places, onSave, onCan
         <label htmlFor="placeName">가게 이름</label>
         <input id="placeName" className="field" value={name} autoComplete="off" autoFocus={!preset}
           aria-invalid={nameError ? 'true' : undefined} aria-describedby={nameError ? 'placeNameError' : undefined}
-          onChange={e => { setName(e.target.value); setNameError(''); setDuplicate(null); }} />
+          onChange={e => { setName(e.target.value); setNameError(''); setWarnedMatch(null); }} />
         {nameError && <p id="placeNameError" className="field__error">{nameError}</p>}
       </div>
 
@@ -50,7 +63,8 @@ export default function PlaceForm({ place, preset, latlng, places, onSave, onCan
         <div className="segmented">
           {[['visited', '가본 곳'], ['want', '가고 싶은 곳']].map(([v, label]) => (
             <label key={v} className="segmented__item">
-              <input type="radio" name="status" value={v} checked={status === v} onChange={() => setStatus(v)} />
+              <input type="radio" name="status" value={v} checked={status === v}
+                onChange={() => { setStatus(v); setStatusChanged(true); }} />
               <span>{label}</span>
             </label>
           ))}
@@ -90,15 +104,50 @@ export default function PlaceForm({ place, preset, latlng, places, onSave, onCan
           value={memo} onChange={e => setMemo(e.target.value)} />
       </div>
 
-      {duplicate && (
+      <fieldset className="form-row">
+        <legend>맛집 모음</legend>
+        <div className="chips chips--wrap">
+          {cleanCollectionNames([...collections, ...selectedCollections]).map(name => (
+            <label key={name} className="chip chip--radio">
+              <input type="checkbox" checked={selectedCollections.includes(name)}
+                onChange={e => setSelectedCollections(e.target.checked
+                  ? [...selectedCollections, name]
+                  : selectedCollections.filter(item => item !== name))} />
+              <span>{name}</span>
+            </label>
+          ))}
+        </div>
+        <div className="collection-filter">
+          <input type="text" className="field" aria-label="새 모음 이름" placeholder="새 모음 이름 (예: 신대방 점심)"
+            value={collectionName} maxLength={40} onChange={e => setCollectionName(e.target.value)}
+            onKeyDown={e => {
+              if (e.key === 'Enter' && !e.nativeEvent.isComposing) {
+                e.preventDefault();
+                addCollection();
+              }
+            }} />
+          <button type="button" className="btn btn--secondary" disabled={!collectionName.trim()} onClick={addCollection}>담기</button>
+        </div>
+      </fieldset>
+
+      {showDuplicate && (
         <p className="warning" role="alert">
-          이미 저장한 “{duplicate.name}”({formatDistance(distance(latlng, [duplicate.lat, duplicate.lng]))} 거리)과
-          같은 가게 같아요. 그래도 추가하려면 한 번 더 누르세요.
+          “{duplicate.name}”({formatDistance(distance(latlng, [duplicate.lat, duplicate.lng]))} 거리)과
+          같은 가게 같아요. 합치면 두 기록의 메모, 방문 날짜, 맛집 모음이 한 가게에 남아요.
         </p>
       )}
 
       <div className="btn-row">
-        <button type="submit" className="btn btn--primary">{duplicate ? '그래도 저장' : place ? '수정 저장' : '저장'}</button>
+        {showDuplicate && (
+          <button type="button" className="btn btn--primary" onClick={() => onMerge(duplicate, {
+            ...candidate,
+            status: place || statusChanged ? candidate.status : duplicate.status,
+            rating: place || statusChanged ? candidate.rating : duplicate.rating
+          })}>기존 기록과 합치기</button>
+        )}
+        <button type="submit" className={showDuplicate ? 'btn btn--secondary' : 'btn btn--primary'}>
+          {place ? '수정 저장' : showDuplicate ? '별도로 저장' : '저장'}
+        </button>
         <button type="button" className="btn btn--secondary" onClick={onCancel}>취소</button>
       </div>
     </form>

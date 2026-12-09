@@ -18,6 +18,7 @@ function PlaceCard({ p, myPos, onFocus, onEdit, onShare, onDelete, onAgain }) {
             {p.status === 'visited' && <span className="stars" aria-label={`별점 ${p.rating}점`}> {'★'.repeat(p.rating)}</span>}
           </span>
           {visitText(p) && <span className="place__meta">{visitText(p)}</span>}
+          {p.collections?.length > 0 && <span className="place__meta">{p.collections.join(' · ')}</span>}
           {p.memo && <span className="place__memo">{p.memo}</span>}
         </span>
       </button>
@@ -38,12 +39,12 @@ function PlaceCard({ p, myPos, onFocus, onEdit, onShare, onDelete, onAgain }) {
   );
 }
 
-export default function PlaceList({ shown, total, ...handlers }) {
+export default function PlaceList({ shown, total, searching, ...handlers }) {
   if (total === 0) {
     return <p className="empty">지도를 누르거나 가게를 검색해서 첫 맛집을 추가해 보세요.</p>;
   }
   if (shown.length === 0) {
-    return <p className="empty">지금 고른 필터에 맞는 맛집이 없어요.</p>;
+    return <p className="empty">{searching ? '검색어와 현재 필터에 맞는 맛집이 없어요.' : '지금 고른 필터에 맞는 맛집이 없어요.'}</p>;
   }
   return (
     <ul className="places">

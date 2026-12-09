@@ -4,7 +4,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   formatDistance, tagFromCategory, today, withVisit, visitText, matches, ALL_FILTERS,
-  findDuplicate, cleanImported
+  findDuplicate, cleanImported, matchesSavedSearch, sortPlaces, pickUnvisited, mergePlaces
 } from '../src/lib/places.js';
 import { computeStats } from '../src/lib/stats.js';
 import { encodeShare, decodeShare, toBase64Url, isDuplicate } from '../src/lib/share.js';
@@ -174,4 +174,46 @@ test('cleanImported: 가져오기 파일의 이상한 값은 버리거나 고친
     kakaoId: '12;x', tag: '해킹', visits: ['2026-12-02', 'bad', '2026-11-01'] });
   assert.deepEqual(JSON.parse(JSON.stringify(p)), { id: 5, name: '집', status: 'want', rating: 3, memo: '', lat: 37.5, lng: 127,
     visits: ['2026-11-01', '2026-12-02'] });
+});
+
+test('내 맛집 검색·정렬: 이름과 메모를 찾고, 기록 없는 가게는 최근 방문순에서 뒤로 보낸다', () => {
+  const older = { name: '커피 집', memo: 'Flat White 추천', lat: 37.5, lng: 127, visits: ['2026-12-10', '2026-12-01'] };
+  const newer = { name: '식당', lat: 37.6, lng: 127 };
+  const places = [older, newer];
+  assert.equal(matchesSavedSearch(older, '커피집'), true);
+  assert.equal(matchesSavedSearch(older, ' flatwhite '), true);
+  assert.equal(matchesSavedSearch(newer, '카페'), false);
+  assert.deepEqual(sortPlaces(places, 'added'), [newer, older]);
+  assert.deepEqual(sortPlaces(places, 'visited'), [older, newer]);
+  assert.deepEqual(sortPlaces(places, 'distance', [37.6, 127]), [newer, older]);
+  assert.deepEqual(places, [older, newer]);
+});
+
+test('추천: 가고 싶은 곳만 중복 없이 최대 세 곳을 뽑는다', () => {
+  const places = ['visited', 'want', 'want', 'want', 'want'].map((status, id) => ({ id, status }));
+  assert.deepEqual(pickUnvisited(places, () => 0).map(p => p.id), [1, 2, 3]);
+  assert.deepEqual(pickUnvisited(places.slice(0, 2)), [places[1]]);
+  assert.deepEqual(pickUnvisited(places.slice(0, 1)), []);
+});
+
+test('중복 합치기: 카카오 위치와 기존 기록을 보존하고 백업에서 모음을 복원한다', () => {
+  const existing = {
+    id: 1, name: '카츠디나인', lat: 37.497, lng: 126.928, status: 'visited', rating: 5,
+    memo: '안심 추천', visits: ['2026-12-05', '2026-12-01'], collections: ['점심', '친구']
+  };
+  const incoming = {
+    id: 2, name: '카츠디나인 본점', lat: 37.498, lng: 126.929, kakaoId: '123', status: 'want', rating: 3,
+    memo: '창가 자리', visits: ['2026-12-05', '2026-12-10'], collections: ['점심', ' 혼밥 ']
+  };
+  const merged = mergePlaces(existing, incoming);
+  assert.equal(merged.id, existing.id);
+  assert.equal(merged.name, incoming.name);
+  assert.equal(merged.lat, incoming.lat);
+  assert.equal(merged.lng, incoming.lng);
+  assert.equal(merged.rating, existing.rating);
+  assert.equal(merged.memo, '안심 추천\n\n창가 자리');
+  assert.deepEqual(merged.visits, ['2026-12-01', '2026-12-05', '2026-12-10']);
+  assert.deepEqual(cleanImported(JSON.parse(JSON.stringify(merged))).collections, ['점심', '친구', '혼밥']);
+  assert.equal(findDuplicate(incoming, [{ ...existing, kakaoId: '999' }]), undefined);
+  assert.equal(findDuplicate(incoming, [existing, { ...existing, id: 3, kakaoId: '123' }]).id, 3);
 });

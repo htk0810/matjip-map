@@ -109,6 +109,9 @@ textarea.field { resize: vertical; min-height: 88px; }
 .search { display: flex; flex-direction: column; gap: var(--s-2); }
 .search__form { display: flex; gap: var(--s-2); }
 .search__form .btn { min-height: 48px; padding: 0 var(--s-4); }
+.collection-filter { display: flex; align-items: center; gap: var(--s-2); }
+.collection-filter .field { min-width: 0; }
+.collection-filter .btn { padding-inline: var(--s-3); }
 .search__status { display: flex; justify-content: space-between; align-items: center; gap: var(--s-2); }
 .results { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-2); }
 .result {
@@ -152,6 +155,7 @@ textarea.field { resize: vertical; min-height: 88px; }
 /* ───── 목록 ───── */
 .list-head { display: flex; align-items: baseline; gap: var(--s-2); }
 .list-head h2 { font-size: 17px; }
+.list-head .list-head__sort { width: auto; min-height: 36px; margin-left: auto; padding: 4px 6px; }
 .places { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-3); }
 .place {
   background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md);
@@ -175,6 +179,7 @@ textarea.field { resize: vertical; min-height: 88px; }
 .place__name { font-weight: 600; font-size: 16px; }
 .place__meta { font-size: 14px; color: var(--muted); }
 .place__memo { font-size: 15px; margin-top: var(--s-1); }
+.place__memo, .popup__memo { white-space: pre-wrap; overflow-wrap: anywhere; }
 .stars { color: #b7791f; letter-spacing: 1px; }
 .place__actions {
   display: flex; align-items: center; justify-content: space-between; gap: var(--s-2);
@@ -221,6 +226,7 @@ textarea.field { resize: vertical; min-height: 88px; }
   transition: transform var(--m-out) var(--ease);
 }
 .leaflet-marker-icon:hover .pin { transform: scale(1.08); transition-duration: var(--m-in); }
+.pin.pin--pick { outline: 3px solid #bc6b1f; outline-offset: 1px; }
 .pin--draft { background: var(--card); border: 2px dashed var(--ink); color: var(--ink); font-size: 20px; }
 .leaflet-popup-content-wrapper { border-radius: var(--r-md); box-shadow: 0 8px 24px rgba(30, 27, 24, 0.18); }
 .leaflet-popup-content { margin: var(--s-4); font-size: 14px; line-height: 1.5; }

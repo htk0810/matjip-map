@@ -1,10 +1,14 @@
 // 앱 전체: 상태(맛집 목록·필터·내 위치·폼)를 들고, 왼쪽(휴대폰은 아래 서랍) 패널과 지도를 그린다
 import { useEffect, useRef, useState } from 'react';
 import L from 'leaflet';
-import { ALL_FILTERS, matches, distanceTo, withVisit, tagFromCategory, cleanImported } from './lib/places.js';
+import {
+  ALL_FILTERS, matches, matchesSavedSearch, sortPlaces, pickUnvisited, distanceTo, formatDistance,
+  withVisit, tagFromCategory, cleanImported, mergePlaces
+} from './lib/places.js';
 import { encodeShare, decodeShare, isDuplicate } from './lib/share.js';
 import MapView from './components/MapView.jsx';
 import SearchBox from './components/SearchBox.jsx';
+import SavedSearch from './components/SavedSearch.jsx';
 import Filters from './components/Filters.jsx';
 import PlaceList from './components/PlaceList.jsx';
 import PlaceForm from './components/PlaceForm.jsx';
@@ -19,13 +23,17 @@ export default function App() {
   // 저장된 맛집 불러오기 (브라우저 localStorage). 예전 앱과 같은 'places' 칸을 그대로 쓴다
   const [places, setPlaces] = useState(() => JSON.parse(localStorage.getItem('places') || '[]'));
   const [filters, setFilters] = useState(ALL_FILTERS);
+  const [searchScope, setSearchScope] = useState('kakao');
+  const [savedQuery, setSavedQuery] = useState('');
+  const [sortOrder, setSortOrder] = useState('default');
+  const [selectedCollection, setSelectedCollection] = useState('');
   const [myPos, setMyPos] = useState(null);           // 내 위치 [위도, 경도]
   const [form, setForm] = useState(null);             // 열린 폼 { latlng, place?, preset? }
   const [shared, setShared] = useState(null);         // 친구가 보낸 맛집 목록
   const [sheetOpen, setSheetOpen] = useState(false);  // 휴대폰 아래 서랍이 펼쳐졌는지
   const [statsOpen, setStatsOpen] = useState(false);
   const [message, setMessage] = useState('');         // 버튼 아래 안내 한 줄
-  const [picking, setPicking] = useState(false);
+  const [pickIds, setPickIds] = useState([]);
   const [lastBackup, setLastBackup] = useState(() => readNumber('lastBackup'));
   const [snoozeUntil, setSnoozeUntil] = useState(() => readNumber('backupSnoozeUntil'));
   const [map, setMap] = useState(null);
@@ -54,8 +62,14 @@ export default function App() {
   // 고른 음식 종류의 맛집이 다 지워졌으면 그 필터는 "모든 종류"로 본다
   const tagInUse = filters.tag === 'all' || places.some(p => p.tag === filters.tag);
   const view = { ...filters, tag: tagInUse ? filters.tag : 'all', myPos };
-  const shown = places.filter(p => matches(p, view));
-  if (filters.near && myPos) shown.sort((a, b) => distanceTo(myPos, a) - distanceTo(myPos, b));   // 가까운 순
+  const activeQuery = searchScope === 'saved' ? savedQuery : '';
+  const collections = [...new Set(places.flatMap(p => p.collections || []))].sort((a, b) => a.localeCompare(b, 'ko'));
+  const collection = collections.includes(selectedCollection) ? selectedCollection : '';
+  const collectionPlaces = collection ? places.filter(p => p.collections?.includes(collection)) : places;
+  const order = sortOrder === 'default' && filters.near ? 'distance' : sortOrder;
+  const shown = sortPlaces(collectionPlaces.filter(p => matches(p, view) && matchesSavedSearch(p, activeQuery)), order, myPos);
+  const picks = pickIds.map(id => shown.find(p => p.id === id && p.status === 'want')).filter(Boolean);
+  const visiblePickIds = new Set(picks.map(p => p.id));
 
   // 지도에서 가게로 이동하고 말풍선을 연다. 휴대폰이면 서랍을 접어 지도가 보이게 한다
   function focusPlace(p, openPopup = true) {
@@ -67,7 +81,8 @@ export default function App() {
   // ───── 추가·수정 ─────
   function openForm(latlng, place = null, preset = null) {
     map?.closePopup();
-    setForm({ latlng, place, preset });
+    setForm({ latlng, place, preset,
+      initialCollections: place?.collections || (!place && collection ? [collection] : []) });
     setSheetOpen(true);
   }
   function onMapClick(latlng) {
@@ -86,9 +101,22 @@ export default function App() {
       if (saved.status === 'visited') saved = withVisit(saved);
       setPlaces(ps => [...ps, saved]);
     }
-    // 방금 저장한 가게가 지금 필터에 걸려 안 보이면, 필터를 풀어서 목록에 보이게 한다
-    if (!matches(saved, view)) setFilters(ALL_FILTERS);
+    revealSavedPlace(saved);
     setForm(null);
+  }
+  function revealSavedPlace(saved) {
+    if (!matches(saved, view)) setFilters(ALL_FILTERS);
+    if (!matchesSavedSearch(saved, activeQuery)) setSavedQuery('');
+    if (collection && !saved.collections?.includes(collection)) setSelectedCollection('');
+  }
+  function mergePlace(target, incoming) {
+    const sourceId = form.place?.id;
+    const merged = mergePlaces(target, incoming);
+    setPlaces(ps => ps.filter(p => sourceId === undefined || p.id !== sourceId)
+      .map(p => p.id === target.id ? merged : p));
+    revealSavedPlace(merged);
+    setForm(null);
+    setMessage(`“${merged.name}” 기록을 합쳤어요.`);
   }
   function deletePlace(p) {
     if (confirm(`'${p.name}'을(를) 삭제할까요?`)) setPlaces(ps => ps.filter(x => x.id !== p.id));
@@ -127,23 +155,25 @@ export default function App() {
     else applyNear(meters);
   }
 
+  function changeSort(order) {
+    setSortOrder(order);
+    if (order === 'distance' && !myPos) locateMe(() => {});
+  }
+
   // ───── 오늘 뭐 먹지? ─────
   function pickToday() {
-    const pool = shown;
-    if (pool.length === 0) {
-      return setMessage(places.length ? '지금 고른 필터에 맞는 맛집이 없어요. 필터를 바꿔 보세요.' : '고를 맛집이 없어요. 먼저 맛집을 추가해 주세요.');
-    }
-    setPicking(true);
-    let turns = 0;
-    const timer = setInterval(() => {
-      setMessage('🎲 ' + pool[Math.floor(Math.random() * pool.length)].name);
-      if (++turns < 12) return;
-      clearInterval(timer);
-      const pick = pool[Math.floor(Math.random() * pool.length)];
-      setMessage(`오늘은 “${pick.name}” 어때요?`);
-      setPicking(false);
-      focusPlace(pick);
-    }, 80);
+    const candidates = pickUnvisited(shown);
+    setPickIds(candidates.map(p => p.id));
+    setMessage(candidates.length ? '' : '현재 목록에 가고 싶은 곳이 없어요. 필터를 바꾸거나 가고 싶은 곳을 추가해 보세요.');
+    setSheetOpen(true);
+  }
+
+  function showPicksOnMap() {
+    map?.closePopup();
+    setSheetOpen(false);
+    map?.fitBounds(L.latLngBounds(picks.map(p => [p.lat, p.lng])), {
+      maxZoom: 16, padding: [40, 40], paddingBottomRight: [40, isPhone() ? 160 : 40]
+    });
   }
 
   // ───── 공유 보내기 ─────
@@ -250,8 +280,8 @@ export default function App() {
           aria-label={sheetOpen ? '목록 접기' : '목록 펼치기'} onClick={() => setSheetOpen(o => !o)} />
 
         {form && (
-          <PlaceForm key={form.place?.id ?? `new-${form.preset?.kakaoId ?? ''}`} {...form} places={places}
-            onSave={savePlace} onCancel={() => setForm(null)} />
+          <PlaceForm key={form.place?.id ?? `new-${form.preset?.kakaoId ?? ''}`} {...form} places={places} collections={collections}
+            onSave={savePlace} onMerge={mergePlace} onCancel={() => setForm(null)} />
         )}
           <div className="panel__body" ref={panelBody} hidden={!!form}>
             <header className="brand">
@@ -271,13 +301,50 @@ export default function App() {
                 onBackup={exportPlaces} onLater={snoozeBackup} />
             )}
 
-            <SearchBox places={places} onPick={pickSearchResult} onFocus={() => setSheetOpen(true)} />
+            <SavedSearch scope={searchScope} onScope={setSearchScope} query={savedQuery} onQuery={setSavedQuery}
+              onFocus={() => setSheetOpen(true)}>
+              <SearchBox places={places} onPick={pickSearchResult} onFocus={() => setSheetOpen(true)} />
+            </SavedSearch>
             <Filters filters={view} setFilters={setFilters} places={places} onNear={onNear} />
+            {collections.length > 0 && (
+              <div className="collection-filter">
+                <select className="field" aria-label="맛집 모음" value={collection}
+                  onChange={e => setSelectedCollection(e.target.value)}>
+                  <option value="">모든 모음</option>
+                  {collections.map(name => <option key={name} value={name}>{name}</option>)}
+                </select>
+                {collection && (
+                  <button type="button" className="btn btn--secondary" onClick={() => shareList(collectionPlaces, `“${collection}”`)}>
+                    모음 공유
+                  </button>
+                )}
+              </div>
+            )}
 
             <div className="tools">
-              <button type="button" className="btn btn--primary btn--wide" onClick={pickToday} disabled={picking}>
+              <button type="button" className="btn btn--primary btn--wide" onClick={pickToday}>
                 오늘 뭐 먹지?
               </button>
+              {picks.length > 0 && (
+                <section className="notice" aria-label="오늘의 맛집 후보">
+                  <div className="search__status">
+                    <h2 className="notice__title" aria-live="polite">오늘의 후보 {picks.length}곳</h2>
+                    <button type="button" className="link-button" onClick={showPicksOnMap}>지도에서 모아 보기</button>
+                  </div>
+                  <ul className="results">
+                    {picks.map(p => (
+                      <li key={p.id}>
+                        <button type="button" className="result" onClick={() => focusPlace(p)}>
+                          <span className="result__name">{p.name}</span>
+                          {(p.tag || myPos) && <span className="result__meta">
+                            {[p.tag, myPos && formatDistance(distanceTo(myPos, p))].filter(Boolean).join(' · ')}
+                          </span>}
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
               <div className="tools__grid">
                 <button type="button" className="btn btn--secondary" onClick={() => locateMe(here => { setSheetOpen(false); map?.flyTo(here, 16); })}>내 위치</button>
                 <button type="button" className="btn btn--secondary" onClick={() => setStatsOpen(true)}>통계</button>
@@ -289,8 +356,17 @@ export default function App() {
             <div className="list-head">
               <h2>맛집 {shown.length}곳</h2>
               {shown.length !== places.length && <span className="muted">전체 {places.length}곳 중</span>}
+              {places.length > 0 && (
+                <select aria-label="맛집 정렬" className="field list-head__sort" value={sortOrder}
+                  onChange={e => changeSort(e.target.value)}>
+                  <option value="default">기본순</option>
+                  <option value="added">최근 추가순</option>
+                  <option value="visited">최근 방문순</option>
+                  <option value="distance">거리순</option>
+                </select>
+              )}
             </div>
-            <PlaceList shown={shown} total={places.length} myPos={myPos}
+            <PlaceList shown={shown} total={places.length} myPos={myPos} searching={!!activeQuery.trim()}
               onFocus={focusPlace} onEdit={p => { focusPlace(p, false); openForm([p.lat, p.lng], p); }}
               onShare={p => shareList([p], `“${p.name}”`)} onDelete={deletePlace} onAgain={visitAgain} />
 
@@ -304,7 +380,7 @@ export default function App() {
       </aside>
 
       <main className="map-wrap">
-        <MapView setMap={setMap} places={shown} markerRefs={markerRefs} myPos={myPos} near={filters.near}
+        <MapView setMap={setMap} places={shown} pickIds={visiblePickIds} markerRefs={markerRefs} myPos={myPos} near={filters.near}
           draft={form && !form.place ? form.latlng : null} shared={shared} onMapClick={onMapClick}
           onEdit={p => openForm([p.lat, p.lng], p)} />
       </main>

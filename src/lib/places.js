@@ -30,6 +30,41 @@ export function matches(p, f) {
 }
 export const ALL_FILTERS = { status: 'all', tag: 'all', near: 0 };
 
+const searchableText = value => (value || '').normalize('NFC').toLowerCase().replace(/\s+/g, '');
+
+export function matchesSavedSearch(place, query) {
+  const keyword = searchableText(query);
+  return [place.name, place.memo].some(value => searchableText(value).includes(keyword));
+}
+
+export function sortPlaces(places, order, myPos) {
+  if (order === 'distance' && myPos) {
+    return [...places].sort((a, b) => distanceTo(myPos, a) - distanceTo(myPos, b));
+  }
+  if (order === 'added') return [...places].reverse();
+  if (order === 'visited') {
+    const lastVisit = p => (p.visits || []).reduce((latest, date) => date > latest ? date : latest, '');
+    return [...places].reverse().sort((a, b) => lastVisit(b).localeCompare(lastVisit(a)));
+  }
+  return places;
+}
+
+export function pickUnvisited(places, random = Math.random) {
+  const pool = places.filter(p => p.status === 'want');
+  const picks = [];
+  while (pool.length && picks.length < 3) {
+    picks.push(pool.splice(Math.floor(random() * pool.length), 1)[0]);
+  }
+  return picks;
+}
+
+export function cleanCollectionNames(names) {
+  if (!Array.isArray(names)) return [];
+  return [...new Set(names.filter(name => typeof name === 'string')
+    .map(name => name.normalize('NFC').trim().replace(/\s+/g, ' ').slice(0, 40))
+    .filter(Boolean))];
+}
+
 // 방문 기록: p.visits에 방문한 날짜('2026-12-10')를 쌓는다. 같은 날은 한 번만
 export function today() {
   return new Date().toLocaleDateString('sv-SE');   // 내 컴퓨터 시간 기준 YYYY-MM-DD
@@ -55,10 +90,31 @@ function sameName(a, b) {
   return x.length >= 2 && y.length >= 2 && (x.includes(y) || y.includes(x));   // 한 글자 이름은 너무 흔해서 제외
 }
 export function findDuplicate(c, list) {
-  return list.find(p => p.id !== c.id && (
-    (c.kakaoId && p.kakaoId === c.kakaoId)
-    || (sameName(c.name, p.name) && distance([c.lat, c.lng], [p.lat, p.lng]) <= DUPLICATE_METERS)
-  ));
+  const others = list.filter(p => p.id !== c.id);
+  const sameKakaoPlace = c.kakaoId && others.find(p => p.kakaoId && String(p.kakaoId) === String(c.kakaoId));
+  return sameKakaoPlace || others.find(p => !(c.kakaoId && p.kakaoId)
+    && sameName(c.name, p.name) && distance([c.lat, c.lng], [p.lat, p.lng]) <= DUPLICATE_METERS);
+}
+
+export function mergePlaces(existing, incoming) {
+  const location = incoming.kakaoId ? incoming : existing;
+  const visited = existing.status === 'visited' || incoming.status === 'visited';
+  const notes = [...new Set([existing.memo, incoming.memo].map(note => note?.trim()).filter(Boolean))];
+  const visits = [...new Set([...(existing.visits || []), ...(incoming.visits || [])])].sort();
+  const collections = cleanCollectionNames([...(existing.collections || []), ...(incoming.collections || [])]);
+  return {
+    ...existing,
+    name: location.name,
+    lat: location.lat,
+    lng: location.lng,
+    kakaoId: location.kakaoId,
+    status: visited ? 'visited' : 'want',
+    rating: existing.status === 'visited' ? existing.rating : incoming.rating ?? existing.rating,
+    tag: location.tag || existing.tag || incoming.tag,
+    memo: notes.join('\n\n'),
+    visits: visits.length ? visits : undefined,
+    collections: collections.length ? collections : undefined
+  };
 }
 
 // 카카오 업종("음식점 > 술집 > 호프,요리주점")을 우리 태그로 바꾼다. 못 맞추면 빈 값
@@ -79,11 +135,13 @@ export function kakaoLink(p) {
 // 가져오기 파일 한 줄을 검사해서 안전한 맛집 객체로 바꾼다. 쓸 수 없으면 null
 export function cleanImported(p) {
   if (!p || typeof p.name !== 'string' || typeof p.lat !== 'number' || typeof p.lng !== 'number' || !COLORS[p.status]) return null;
+  const collections = cleanCollectionNames(p.collections);
   return {
     id: p.id, name: p.name, status: p.status,
     rating: Number(p.rating) || 3, memo: String(p.memo || ''), lat: p.lat, lng: p.lng,
     kakaoId: /^\d+$/.test(p.kakaoId) ? p.kakaoId : undefined,   // 숫자 id만 받는다
     tag: TAGS.includes(p.tag) ? p.tag : undefined,
+    collections: collections.length ? collections : undefined,
     visits: Array.isArray(p.visits) ? p.visits.filter(d => /^\d{4}-\d{2}-\d{2}$/.test(d)).sort() : undefined
   };
 }
