@@ -1,0 +1,72 @@
+* { box-sizing: border-box; }
+body { margin: 0; font-family: -apple-system, "Apple SD Gothic Neo", sans-serif; display: flex; height: 100vh; }
+#sidebar { width: 300px; padding: 16px; overflow-y: auto; border-right: 1px solid #ddd; background: #fafafa; }
+/* position을 미리 정해 둔다. 안 정하면 Leaflet이 position: relative를 직접 박아 넣어서,
+   화면이 좁아졌을 때 휴대폰용 position: fixed가 먹지 않는다(지도가 하얗게 됨) */
+#map { flex: 1; position: relative; }
+h1 { font-size: 20px; margin: 0 0 4px; }
+.hint { color: #777; font-size: 13px; margin: 0 0 12px; }
+.filters button { border: 1px solid #ccc; background: white; padding: 4px 10px; border-radius: 14px; cursor: pointer; }
+.filters button.active { background: #333; color: white; border-color: #333; }
+.filters.tags { margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px; }
+.filters.tags button { font-size: 12px; padding: 3px 8px; }
+.filters.tags:empty { display: none; }
+.filters.near { margin-top: 6px; }
+.filters.near button { font-size: 12px; padding: 3px 8px; }
+ul { list-style: none; padding: 0; }
+li { background: white; border: 1px solid #e5e5e5; border-radius: 8px; padding: 10px; margin-bottom: 8px; cursor: pointer; }
+li:hover { border-color: #999; }
+li .name { font-weight: bold; }
+li .meta { font-size: 13px; color: #666; margin-top: 2px; }
+.locate { margin-top: 12px; width: 100%; padding: 6px; border: 1px solid #ccc; background: white; border-radius: 6px; cursor: pointer; }
+.search { display: flex; gap: 6px; margin-bottom: 4px; }
+.search input { flex: 1; padding: 6px; width: auto; }
+.search button { width: auto; margin-top: 0; padding: 6px 12px; }
+#searchResults li { background: #fffbe8; }
+.backup { display: flex; gap: 6px; }
+.backup .locate { margin-top: 0; }
+.notice { background: #fff8e1; border: 1px solid #f0c36d; border-radius: 8px; padding: 10px; margin-bottom: 10px; font-size: 14px; }
+.notice-buttons { display: flex; gap: 6px; margin-top: 8px; }
+.notice-buttons button { flex: 1; padding: 6px; border-radius: 6px; border: 1px solid #ccc; background: white; cursor: pointer; }
+.notice-buttons #backupNow, .notice-buttons #sharedAddAll { background: #333; color: white; border-color: #333; }
+.notice.shared { background: #f3ecfb; border-color: #b59ad6; }
+#sharedList { margin: 8px 0 0; }
+#sharedList li { padding: 8px; margin-bottom: 6px; }
+#sharedList li button { float: right; font-size: 12px; padding: 2px 8px; border: 1px solid #ccc; border-radius: 12px; background: white; cursor: pointer; }
+li .share { float: right; border: none; background: none; cursor: pointer; }
+.pick { background: #fff4e5; border-color: #f0b46a; font-weight: bold; }
+#pickStatus { font-size: 15px; color: #333; min-height: 1em; }
+li .kakao { display: inline-block; font-size: 13px; margin-top: 4px; color: #1a73e8; }
+li .again { float: right; margin-top: 2px; font-size: 12px; padding: 2px 8px; border: 1px solid #ccc; border-radius: 12px; background: white; cursor: pointer; }
+li .del { float: right; border: none; background: none; color: #c33; cursor: pointer; }
+.dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; }
+form label { display: block; font-size: 13px; margin-top: 6px; }
+form input, form select, form textarea { width: 100%; padding: 4px; }
+form button { margin-top: 8px; width: 100%; padding: 6px; }
+.handle { display: none; }
+
+/* 휴대폰 화면: 지도를 꽉 채우고, 목록은 아래 서랍처럼 접었다 편다 */
+@media (max-width: 700px) {
+  body { display: block; }
+  #map { position: fixed; inset: 0; }
+  #sidebar {
+    position: fixed; left: 0; right: 0; bottom: 0; z-index: 1000;
+    width: auto; height: 75vh; height: 75dvh; padding: 0 16px 16px;
+    border-right: none; border-radius: 16px 16px 0 0;
+    box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.15);
+    /* 접혔을 때는 위쪽 140px(제목·검색칸)만 보인다 */
+    transform: translateY(calc(100% - 140px));
+    transition: transform 0.25s;
+  }
+  #sidebar.open { transform: none; }
+  .handle {
+    display: block; position: sticky; top: 0; width: calc(100% + 32px); margin: 0 -16px 4px;
+    height: 28px; border: none; background: #fafafa; cursor: pointer;
+  }
+  .handle::before {
+    content: ""; display: block; width: 40px; height: 5px; margin: 0 auto;
+    border-radius: 3px; background: #bbb;
+  }
+  /* 아이폰은 글자가 16px보다 작은 입력칸을 누르면 화면을 확대해 버린다 */
+  input, select, textarea { font-size: 16px; }
+}
