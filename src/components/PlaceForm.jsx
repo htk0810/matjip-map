@@ -1,14 +1,15 @@
 // 맛집 추가·수정 폼. place가 있으면 수정, 없으면 새로 추가(preset은 검색 결과에서 미리 채울 값)
 import { useEffect, useRef, useState } from 'react';
-import { TAGS, TAG_ICONS, distance, formatDistance, findDuplicate, cleanCollectionNames } from '../lib/places.js';
+import { TAGS, TAG_ICONS, distance, formatDistance, findDuplicate, cleanCollectionNames, today, withVisit, validVisitDate } from '../lib/places.js';
 import SearchBox from './SearchBox.jsx';
 
 export default function PlaceForm({ place, preset, latlng, places, collections, initialCollections, onSave, onMerge, onCancel, onMovePin, onKakaoPosition, moving }) {
   const [name, setName] = useState(place?.name ?? preset?.name ?? '');
-  const [status, setStatus] = useState(place?.status ?? preset?.status ?? 'visited');
+  const [status, setStatus] = useState(place?.status ?? preset?.status ?? 'want');
   const [statusChanged, setStatusChanged] = useState(false);
   const [tag, setTag] = useState(place?.tag ?? preset?.tag ?? '');
-  const [rating, setRating] = useState(place?.rating ?? 3);
+  const [rating, setRating] = useState(place?.rating);
+  const [visitDay, setVisitDay] = useState('');
   const [memo, setMemo] = useState(place?.memo ?? '');
   const [selectedCollections, setSelectedCollections] = useState(initialCollections);
   const [collectionName, setCollectionName] = useState('');
@@ -22,8 +23,12 @@ export default function PlaceForm({ place, preset, latlng, places, collections, 
   }, [positionSearch]);
 
   const names = cleanCollectionNames([...selectedCollections, collectionName]);
-  const data = { name: name.trim(), status, tag: tag || undefined, rating: Number(rating), memo: memo.trim(),
+  const fields = { name: name.trim(), status, tag: tag || undefined,
+    rating: status === 'visited' ? rating : place?.rating, memo: memo.trim(),
     collections: names.length ? names : undefined };
+  const recordVisit = status === 'visited' && place?.status !== 'visited';
+  const dayIsValid = !recordVisit || !visitDay || (validVisitDate(visitDay) && visitDay <= today());
+  const data = recordVisit && visitDay && dayIsValid ? withVisit({ ...fields, visits: place?.visits }, visitDay) : fields;
   const candidate = {
     ...place, ...data, lat: latlng[0], lng: latlng[1], kakaoId: preset?.kakaoId ?? place?.kakaoId
   };
@@ -43,6 +48,10 @@ export default function PlaceForm({ place, preset, latlng, places, collections, 
       document.getElementById('placeName').focus();
       return;
     }
+    if (!dayIsValid) {
+      document.getElementById('placeVisitDay').reportValidity();
+      return;
+    }
     if (!place && duplicate && !showDuplicate) {
       setWarnedMatch(matchKey);
       return;
@@ -54,7 +63,10 @@ export default function PlaceForm({ place, preset, latlng, places, collections, 
     <div className="place-editor" inert={moving}>
     <form id="place-editor-form" className="place-form" onSubmit={submit} noValidate>
       <div className="place-form__head">
-        <h2>{place ? '맛집 수정' : '새 맛집 추가'}</h2>
+        <div className="place-form__title">
+          <h2>{place ? '맛집 수정' : '새 맛집 추가'}</h2>
+          <button type="button" className="tool tool--icon" aria-label="편집 닫기" onClick={onCancel}>✕</button>
+        </div>
         {!place && <p className="muted">지도를 누르면 위치를 옮길 수 있어요.</p>}
       </div>
 
@@ -106,17 +118,27 @@ export default function PlaceForm({ place, preset, latlng, places, collections, 
 
       {status === 'visited' && (
         <fieldset className="form-row">
-          <legend>별점</legend>
+          <legend>별점 (선택)</legend>
           <div className="stars-input">
             {[1, 2, 3, 4, 5].map(n => (
               <label key={n} className="stars-input__item" title={`${n}점`}>
-                <input type="radio" name="rating" value={n} checked={Number(rating) === n} onChange={() => setRating(n)} />
+                <input type="radio" name="rating" value={n} checked={rating === n} onChange={() => setRating(n)} />
                 <span aria-hidden="true" className={n <= rating ? 'on' : ''}>★</span>
                 <span className="visually-hidden">{n}점</span>
               </label>
             ))}
           </div>
+          {rating !== undefined && (
+            <button type="button" className="link-button rating-reset" onClick={() => setRating(undefined)}>별점 지우기</button>
+          )}
         </fieldset>
+      )}
+      {recordVisit && (
+        <div className="form-row">
+          <label htmlFor="placeVisitDay">방문 날짜 (선택)</label>
+          <input id="placeVisitDay" className="field" type="date" max={today()} value={visitDay}
+            onChange={e => setVisitDay(e.target.value)} />
+        </div>
       )}
 
       <div className="form-row">
@@ -160,7 +182,7 @@ export default function PlaceForm({ place, preset, latlng, places, collections, 
 
       <div className="btn-row">
         {showDuplicate && (
-          <button type="button" className="btn btn--primary" onClick={() => onMerge(duplicate, {
+          <button type="button" className="btn btn--primary" disabled={!dayIsValid} onClick={() => onMerge(duplicate, {
             ...candidate,
             status: place || statusChanged ? candidate.status : duplicate.status,
             rating: place || statusChanged ? candidate.rating : duplicate.rating

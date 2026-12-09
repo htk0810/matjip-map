@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {
   formatDistance, tagFromCategory, today, withVisit, visitText, matches, ALL_FILTERS,
   findDuplicate, cleanImported, matchesSavedSearch, sortPlaces, pickUnvisited, mergePlaces,
-  changeVisit, changeCollectionMembers, renameCollection
+  changeVisit, changeCollectionMembers, renameCollection, groupKakaoResults
 } from '../src/lib/places.js';
 import { computeStats } from '../src/lib/stats.js';
 import { encodeShare, decodeShare, toBase64Url, isDuplicate } from '../src/lib/share.js';
@@ -173,8 +173,25 @@ test('cleanImported: 가져오기 파일의 이상한 값은 버리거나 고친
   assert.equal(cleanImported({ name: 'a', lat: 1, lng: 2, status: 'hacked' }), null);
   const p = cleanImported({ id: 5, name: '집', lat: 37.5, lng: 127, status: 'want', rating: 'x',
     kakaoId: '12;x', tag: '해킹', visits: ['2026-12-02', 'bad', '2026-11-01'] });
-  assert.deepEqual(JSON.parse(JSON.stringify(p)), { id: 5, name: '집', status: 'want', rating: 3, memo: '', lat: 37.5, lng: 127,
+  assert.deepEqual(JSON.parse(JSON.stringify(p)), { id: 5, name: '집', status: 'want', memo: '', lat: 37.5, lng: 127,
     visits: ['2026-11-01', '2026-12-02'] });
+});
+
+test('백업은 기존 별점을 보존하고 별점 없는 기록에는 임의 점수를 추가하지 않는다', () => {
+  const place = { id: 7, name: '식당', lat: 37.5, lng: 127, status: 'visited' };
+  assert.equal(cleanImported(place).rating, undefined);
+  assert.equal(cleanImported({ ...place, rating: 4 }).rating, 4);
+});
+
+test('카카오 결과에서 음식점과 카페를 일반 장소와 분리하며 각 결과 순서를 유지한다', () => {
+  const street = { place_name: '노가리골목', category_group_code: 'AT4', category_name: '여행 > 관광,명소' };
+  const cafe = { place_name: '카페', category_group_code: 'CE7' };
+  const restaurant = { place_name: '식당', category_group_code: 'FD6' };
+  const pub = { place_name: '호프', category_name: '음식점 > 술집' };
+  const bank = { place_name: '은행', category_group_code: 'BK9' };
+  assert.deepEqual(groupKakaoResults([street, cafe, restaurant, pub, bank]), {
+    food: [cafe, restaurant, pub], other: [street, bank]
+  });
 });
 
 test('내 맛집 검색·정렬: 이름과 메모를 찾고, 기록 없는 가게는 최근 방문순에서 뒤로 보낸다', () => {

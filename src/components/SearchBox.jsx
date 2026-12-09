@@ -1,8 +1,43 @@
 // 가게 검색: 카카오 장소 검색으로 찾고, 결과를 누르면 onPick(결과)
 import { useRef, useState } from 'react';
-import { findDuplicate } from '../lib/places.js';
+import { findDuplicate, groupKakaoResults } from '../lib/places.js';
 
-export default function SearchBox({ places = [], onPick, onQuickSave, onFocus, inputId = 'searchInput' }) {
+function SearchResults({ results, places, onPick, onQuickSave, onOpenSaved }) {
+  return (
+    <ul className="results">
+      {results.map(result => {
+        const match = onOpenSaved && findDuplicate({
+          name: result.place_name, kakaoId: result.id, lat: Number(result.y), lng: Number(result.x)
+        }, places);
+        const saved = match?.kakaoId && String(match.kakaoId) === String(result.id) ? match : null;
+        return (
+          <li key={result.id} className="search-result">
+            <button type="button" className="result" onClick={() => saved ? onOpenSaved(saved, 'map') : onPick(result)}
+              aria-label={saved ? `${result.place_name} 지도에서 보기` : undefined}>
+              <span className="result__name">
+                {result.place_name}
+                <span className="saved" aria-live="polite">{saved ? '✓ 저장됨' : ''}</span>
+              </span>
+              <span className="result__meta">{result.road_address_name || result.address_name}</span>
+              <span className="result__meta">{result.category_name}</span>
+            </button>
+            {saved ? (
+              <button type="button" className="tool search-result__save" onClick={() => onOpenSaved(saved, 'list')}
+                aria-label={`${result.place_name} 내 맛집에서 보기`}>내 맛집에서 보기</button>
+            ) : onQuickSave && (
+              <button type="button" className="tool search-result__save" onClick={() => onQuickSave(result)}
+                aria-label={`${result.place_name} ${match ? '중복 확인' : '가고 싶은 곳에 저장'}`}>
+                {match ? '확인' : '+ 저장'}
+              </button>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+export default function SearchBox({ places = [], onPick, onQuickSave, onOpenSaved, onFocus, inputId = 'searchInput' }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [status, setStatus] = useState('');
@@ -37,6 +72,7 @@ export default function SearchBox({ places = [], onPick, onQuickSave, onFocus, i
     setResults([]);
     setStatus('');
   }
+  const { food, other } = groupKakaoResults(results);
 
   return (
     <div className="search">
@@ -52,33 +88,17 @@ export default function SearchBox({ places = [], onPick, onQuickSave, onFocus, i
           {results.length > 0 && <button type="button" className="link-button" onClick={clear}>결과 닫기</button>}
         </div>
       )}
-      {results.length > 0 && (
-        <ul className="results">
-          {results.map(r => {
-            const match = onQuickSave && findDuplicate({
-              name: r.place_name, kakaoId: r.id, lat: Number(r.y), lng: Number(r.x)
-            }, places);
-            const saved = match?.kakaoId && String(match.kakaoId) === String(r.id);
-            return (
-              <li key={r.id} className="search-result">
-                <button type="button" className="result" onClick={() => onPick(r)}>
-                  <span className="result__name">
-                    {r.place_name}
-                    {saved && <span className="saved">✓ 저장됨</span>}
-                  </span>
-                  <span className="result__meta">{r.road_address_name || r.address_name}</span>
-                  <span className="result__meta">{r.category_name}</span>
-                </button>
-                {onQuickSave && !saved && (
-                  <button type="button" className="tool search-result__save" onClick={() => onQuickSave(r)}
-                    aria-label={`${r.place_name} ${match ? '중복 확인' : '가고 싶은 곳에 저장'}`}>
-                    {match ? '확인' : '+ 저장'}
-                  </button>
-                )}
-              </li>
-            );
-          })}
-        </ul>
+      {food.length > 0 && (
+        <section className="search-group" aria-label="음식점·카페·술집">
+          <h3 className="search-group__title">음식점·카페·술집</h3>
+          <SearchResults results={food} places={places} onPick={onPick} onQuickSave={onQuickSave} onOpenSaved={onOpenSaved} />
+        </section>
+      )}
+      {other.length > 0 && (
+        <details key={request.current} className="search-group" open={food.length === 0}>
+          <summary className="search-group__title">기타 장소 {other.length}곳</summary>
+          <SearchResults results={other} places={places} onPick={onPick} onOpenSaved={onOpenSaved} />
+        </details>
       )}
     </div>
   );

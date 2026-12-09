@@ -155,7 +155,7 @@ export function mergePlaces(existing, incoming) {
     lng: location.lng,
     kakaoId: location.kakaoId,
     status: visited ? 'visited' : 'want',
-    rating: existing.status === 'visited' ? existing.rating : incoming.rating ?? existing.rating,
+    rating: existing.status === 'visited' ? existing.rating ?? incoming.rating : incoming.rating ?? existing.rating,
     tag: location.tag || existing.tag || incoming.tag,
     memo: notes.join('\n\n'),
     visits: visits.length ? visits : undefined,
@@ -170,6 +170,19 @@ export function tagFromCategory(category) {
   for (const t of TAGS) if (parts.includes(t)) return t;
   if (parts.includes('간식') || parts.includes('제과,베이커리')) return '카페';
   return parts[0] === '음식점' ? '기타' : '';
+}
+
+export function groupKakaoResults(results) {
+  const food = [];
+  const other = [];
+  for (const result of results) {
+    const category = result.category_group_code;
+    const top = result.category_name?.split('>')[0].trim();
+    const isFood = category === 'FD6' || category === 'CE7'
+      || (!category && (top === '음식점' || top === '카페' || top === '술집'));
+    (isFood ? food : other).push(result);
+  }
+  return { food, other };
 }
 
 // 카카오맵 링크: 검색으로 추가한 가게는 상세 페이지, 직접 찍은 가게는 이름 검색 결과로
@@ -187,10 +200,11 @@ export function cleanImported(p) {
     || !Object.hasOwn(COLORS, p.status)) return null;
   const collections = cleanCollectionNames(p.collections);
   const visits = Array.isArray(p.visits) ? [...new Set(p.visits.filter(validVisitDate))].sort() : undefined;
+  const rating = Number(p.rating);
   return {
     id: (typeof p.id === 'string' && p.id) || Number.isSafeInteger(p.id) ? p.id : crypto.randomUUID(),
     name: p.name, status: p.status,
-    rating: Math.min(5, Math.max(1, Math.round(Number(p.rating) || 3))),
+    rating: Number.isInteger(rating) && rating >= 1 && rating <= 5 ? rating : undefined,
     memo: String(p.memo || ''), lat: p.lat, lng: p.lng,
     kakaoId: /^\d+$/.test(p.kakaoId) ? p.kakaoId : undefined,   // 숫자 id만 받는다
     tag: TAGS.includes(p.tag) ? p.tag : undefined,

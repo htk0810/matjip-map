@@ -52,7 +52,7 @@ export default function MapView({
             <div className="popup">
               <strong className="popup__name">{p.name}</strong>
               <span className="popup__meta">
-                {LABELS[p.status]}{p.tag ? ` · ${p.tag}` : ''}{p.status === 'visited' ? ` · ${'★'.repeat(p.rating)}` : ''}
+                {LABELS[p.status]}{p.tag ? ` · ${p.tag}` : ''}{p.status === 'visited' && p.rating > 0 ? ` · ${'★'.repeat(p.rating)}` : ''}
               </span>
               {p.memo && <p className="popup__memo">{p.memo}</p>}
               <div className="popup__actions">

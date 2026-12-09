@@ -4,7 +4,7 @@ import { COLORS, LABELS, TAG_ICONS, NO_TAG_ICON, distanceTo, formatDistance, vis
 function PlaceCard({ p, myPos, onFocus, onEdit, onShare, onDelete, onAgain, onVisits }) {
   const visitedToday = p.visits?.includes(today());
   return (
-    <li className="place">
+    <li className="place" id={`saved-place-${p.id}`}>
       {/* 카드 본문을 누르면 지도에서 그 가게로 이동 */}
       <button type="button" className="place__main" onClick={() => onFocus(p)}>
         <span className="place__pin" style={{ background: COLORS[p.status] }} aria-hidden="true">
@@ -15,7 +15,7 @@ function PlaceCard({ p, myPos, onFocus, onEdit, onShare, onDelete, onAgain, onVi
           <span className="place__meta">
             {LABELS[p.status]}{p.tag ? ` · ${p.tag}` : ''}
             {myPos ? ` · ${formatDistance(distanceTo(myPos, p))}` : ''}
-            {p.status === 'visited' && <span className="stars" aria-label={`별점 ${p.rating}점`}> {'★'.repeat(p.rating)}</span>}
+            {p.status === 'visited' && p.rating > 0 && <span className="stars" aria-label={`별점 ${p.rating}점`}> {'★'.repeat(p.rating)}</span>}
           </span>
           {visitText(p) && <span className="place__meta">{visitText(p)}</span>}
           {p.collections?.length > 0 && <span className="place__meta">{p.collections.join(' · ')}</span>}
