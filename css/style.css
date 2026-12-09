@@ -45,6 +45,29 @@ form input, form select, form textarea { width: 100%; padding: 4px; }
 form button { margin-top: 8px; width: 100%; padding: 6px; }
 .handle { display: none; }
 
+/* 통계 창: 화면 전체를 어둡게 덮고 가운데에 카드를 띄운다 */
+.stats-overlay { position: fixed; inset: 0; z-index: 2000; background: rgba(0, 0, 0, 0.4);
+  display: flex; align-items: center; justify-content: center; padding: 16px; }
+.stats-overlay[hidden] { display: none; }   /* display: flex가 hidden을 덮어쓰지 않게 */
+.stats-card { position: relative; background: white; border-radius: 12px; padding: 20px;
+  width: 100%; max-width: 420px; max-height: 85vh; overflow-y: auto; }
+.stats-card h2 { font-size: 18px; margin: 0 0 12px; }
+.stats-card h3 { font-size: 14px; margin: 18px 0 6px; color: #555; }
+.stats-close { position: absolute; top: 12px; right: 12px; border: none; background: none; font-size: 18px; cursor: pointer; }
+.stat-cards { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.stat-cards div { background: #fafafa; border-radius: 8px; padding: 8px; text-align: center; }
+.stat-cards b { display: block; font-size: 20px; }
+.stat-cards span { font-size: 12px; color: #777; }
+.bars { display: flex; align-items: flex-end; gap: 8px; height: 120px; }
+.bar { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: flex-end; height: 100%; }
+.bar-fill { width: 100%; background: #e74c3c; border-radius: 4px 4px 0 0; min-height: 2px; }
+.bar-count, .bar-label { font-size: 12px; color: #555; }
+#statsBody ol, #statsBody ul { margin: 0; padding-left: 20px; }
+#statsBody ol { list-style: decimal; }
+#statsBody ul { list-style: disc; }
+#statsBody li { background: none; border: none; padding: 2px 0; margin: 0; cursor: default; }
+.stat-place { border: none; background: none; padding: 0; color: #1a73e8; cursor: pointer; font-size: 14px; }
+
 /* 휴대폰 화면: 지도를 꽉 채우고, 목록은 아래 서랍처럼 접었다 편다 */
 @media (max-width: 700px) {
   body { display: block; }

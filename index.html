@@ -59,6 +59,7 @@
     </div>
     <button id="pickBtn" class="locate pick">🎲 오늘 뭐 먹지?</button>
     <p id="pickStatus" class="hint"></p>
+    <button id="statsBtn" class="locate">📊 나의 맛집 통계</button>
     <button id="locate" class="locate">📍 내 위치로 이동</button>
     <p id="locateStatus" class="hint"></p>
     <div class="backup">
@@ -72,6 +73,13 @@
     <ul id="list"></ul>
   </div>
   <div id="map"></div>
+  <div id="statsOverlay" class="stats-overlay" hidden>
+    <div class="stats-card">
+      <button id="statsClose" class="stats-close" aria-label="닫기">✕</button>
+      <h2>📊 나의 맛집 통계</h2>
+      <div id="statsBody"></div>
+    </div>
+  </div>
 
   <!-- 순서가 중요하다: 뒤 파일이 앞 파일의 변수(map, places 등)를 쓴다 -->
   <script src="js/util.js"></script>
@@ -80,6 +88,7 @@
   <script src="js/ui.js"></script>
   <script src="js/search.js"></script>
   <script src="js/pick.js"></script>
+  <script src="js/stats.js"></script>
   <script src="js/backup.js"></script>
   <script src="js/share.js"></script>
   <script src="js/main.js"></script>

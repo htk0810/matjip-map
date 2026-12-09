@@ -5,7 +5,7 @@ const assert = require('node:assert/strict');
 const { loadApp } = require('./load');
 
 // 브라우저와 같은 순서로, 화면 없이도 불러올 수 있는 파일만 불러온다
-const app = () => loadApp(['util.js', 'data.js', 'share.js']);
+const app = () => loadApp(['util.js', 'data.js', 'stats.js', 'share.js']);
 
 test('escapeHtml: HTML 특수문자를 글자로 바꾼다', async () => {
   const { run } = app();
@@ -136,5 +136,42 @@ test('isDuplicate: 같은 카카오 장소이거나, 같은 이름이 50m 안에
   assert.equal(await run(`isDuplicate({ name: '김치찌개집', lat: 37.56702, lng: 126.99252 })`), true);   // 약 3m
   assert.equal(await run(`isDuplicate({ name: '김치찌개집', lat: 37.5700, lng: 126.9925 })`), false);    // 약 330m
   assert.equal(await run(`isDuplicate({ name: '다른집', lat: 37.5670, lng: 126.9925 })`), false);
+});
+
+test('computeStats: 방문 수·월별·음식 종류·단골·별점5·최근 방문을 센다', async () => {
+  const { run, exec } = app();
+  exec(`var list = [
+    { id: 1, name: '단골국밥', status: 'visited', rating: 5, tag: '한식', visits: ['2026-10-03', '2026-11-20', '2026-12-01', '2026-12-08'] },
+    { id: 2, name: '동네카페', status: 'visited', rating: 4, tag: '카페', visits: ['2026-12-05', '2026-12-09'] },
+    { id: 3, name: '태그없는집', status: 'visited', rating: 5, visits: ['2025-12-24'] },
+    { id: 4, name: '가고싶은곳', status: 'want', rating: 3 }
+  ]`);
+  const s = await run(`computeStats(list, '2026-12-10')`);
+  assert.equal(s.total, 4);
+  assert.equal(s.visited, 3);
+  assert.equal(s.want, 1);
+  assert.equal(s.visitsThisMonth, 4);    // 12/01, 12/08, 12/05, 12/09
+  assert.equal(s.visitsThisYear, 6);     // 2025년 방문은 빼고
+  assert.deepEqual(s.monthly, [
+    { month: '2026-07', count: 0 }, { month: '2026-08', count: 0 }, { month: '2026-09', count: 0 },
+    { month: '2026-10', count: 1 }, { month: '2026-11', count: 1 }, { month: '2026-12', count: 4 }
+  ]);
+  assert.deepEqual(s.topTags, [{ tag: '한식', count: 4 }, { tag: '카페', count: 2 }, { tag: '미분류', count: 1 }]);
+  assert.deepEqual(s.regulars, [{ id: 1, name: '단골국밥', count: 4 }, { id: 2, name: '동네카페', count: 2 }]);
+  assert.deepEqual(s.fiveStars.map(f => f.name), ['단골국밥', '태그없는집']);
+  assert.deepEqual(s.recent.map(r => r.date), ['2026-12-09', '2026-12-08', '2026-12-05', '2026-12-01', '2026-11-20']);
+  // 계산이 원래 기록 순서를 바꾸면 안 된다
+  assert.deepEqual(await run(`list[0].visits`), ['2026-10-03', '2026-11-20', '2026-12-01', '2026-12-08']);
+});
+
+test('computeStats: 해가 바뀌는 달과 빈 목록도 처리한다', async () => {
+  const { run } = app();
+  const s = await run(`computeStats([], '2026-02-15')`);
+  assert.deepEqual(s.monthly.map(x => x.month), ['2025-09', '2025-10', '2025-11', '2025-12', '2026-01', '2026-02']);
+  assert.equal(s.total, 0);
+  assert.equal(s.visitsThisMonth, 0);
+  assert.deepEqual(s.topTags, []);
+  assert.deepEqual(s.regulars, []);
+  assert.deepEqual(s.recent, []);
 });
 
