@@ -2,11 +2,12 @@ import { useState } from 'react';
 import { findNearbyFood, getCurrentLocation } from '../lib/nearby.js';
 import { SearchResults } from './SearchBox.jsx';
 
-export default function NearbyRecommendations({ places, onPosition, onPick, onQuickSave, onOpenSaved, onShowMap, onClearMap, getMapCenter }) {
+export default function NearbyRecommendations({ places, onOpen, onPosition, onPick, onQuickSave, onOpenSaved, onShowMap, onClearMap, getMapCenter }) {
   const [state, setState] = useState(null);
   const busy = state?.busy;
 
   async function recommend() {
+    onOpen();
     onClearMap();
     setState({ busy: true, message: '현재 위치를 찾는 중…' });
     let center;
@@ -48,9 +49,10 @@ export default function NearbyRecommendations({ places, onPosition, onPick, onQu
 
   return (
     <div className="nearby-tools">
-      <button type="button" className="btn btn--secondary btn--wide" disabled={busy}
-        aria-expanded={!!state} aria-controls="nearby-results" onClick={recommend}>
-        {state?.source === 'map' ? '내 위치로 찾기' : state?.results?.length ? '주변 맛집 다시 찾기' : '주변 맛집 추천'}
+      <button type="button" className="btn btn--secondary btn--wide nearby-button" disabled={busy}
+        aria-describedby="nearby-radius" aria-expanded={!!state} aria-controls="nearby-results" onClick={recommend}>
+        <span>{state?.source === 'map' ? '내 위치로 찾기' : state?.results?.length ? '주변 맛집 다시 찾기' : '주변 맛집 추천'}</span>
+        <span id="nearby-radius" className="nearby-button__range" aria-hidden="true">반경 1km</span>
       </button>
       <section className="notice" id="nearby-results" aria-label="내 주변 음식점·카페" hidden={!state}>
         <div className="search__status">

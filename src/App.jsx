@@ -571,7 +571,9 @@ export default function App() {
     <div className="app">
       <aside ref={panel} className={`panel${sheetOpen ? ' is-open' : ''}${form?.moving ? ' panel--map-pick' : ''}`} aria-label="맛집 목록과 도구">
         <button type="button" className="panel__handle" aria-expanded={sheetOpen}
-          aria-label={sheetOpen ? '목록 접기' : '목록 펼치기'} onClick={() => setSheetOpen(o => !o)} />
+          onClick={() => setSheetOpen(o => !o)}>
+          {sheetOpen ? '목록 접기' : '목록 펼치기'}
+        </button>
 
         {form && (
           <PlaceForm key={form.place?.id ?? `new-${form.preset?.kakaoId ?? ''}`} {...form} places={places} collections={collections}
@@ -580,6 +582,7 @@ export default function App() {
         )}
           <div className="panel__body" ref={panelBody} hidden={!!form}>
             <header className="brand">
+              <img src="./icons/icon.svg" alt="" width="44" height="44" />
               <div>
                 <h1>포크스팟</h1>
                 <div className="brand__counts">
@@ -587,7 +590,6 @@ export default function App() {
                   <span><i className="status-dot status-dot--want" aria-hidden="true" />가고 싶은 곳 <b>{counts.want}</b></span>
                 </div>
               </div>
-              <img src="./icons/icon.svg" alt="" width="40" height="40" />
             </header>
 
             {shared && (
@@ -602,20 +604,33 @@ export default function App() {
             </SavedSearch>
             {searchScope === 'saved' ? (
               <>
-                <details className="saved-filters">
+                {places.length > 0 && <details className="saved-filters">
                   <summary>{filtersActive ? '필터 및 모음 · 적용 중' : '필터 및 모음'}</summary>
                   {filterControls}
-                </details>
+                </details>}
                 {savedList}
               </>
-            ) : filterControls}
+            ) : null}
 
-            <div className="tools">
-              <button type="button" className="btn btn--primary btn--wide" aria-describedby="recommendation-help"
-                onClick={recommendation.action}>
-                {recommendation.label}
-              </button>
-              <p id="recommendation-help" className="muted">{recommendation.help}</p>
+            <section className="tools" aria-label="맛집 찾기와 추천">
+              <NearbyRecommendations key={owner ?? 'local'} places={places} onOpen={() => setSheetOpen(true)} onPosition={setMyPos}
+                onPick={pickSearchResult} onQuickSave={quickSave} onOpenSaved={openSavedResult}
+                onShowMap={showNearbyOnMap} onClearMap={() => setNearbyMap(null)}
+                getMapCenter={() => {
+                  const center = map?.getCenter();
+                  return center && [center.lat, center.lng];
+                }} />
+
+              <div className="wishlist-tool">
+                <div>
+                  <h2 className="wishlist-tool__title">저장한 맛집 추천</h2>
+                  <p id="recommendation-help" className="muted">{recommendation.help}</p>
+                </div>
+                <button type="button" className="btn btn--secondary" aria-describedby="recommendation-help"
+                  onClick={recommendation.action}>
+                  {recommendation.label}
+                </button>
+              </div>
               {picks.length > 0 && (
                 <section className="notice" aria-label="오늘의 맛집 후보">
                   <div className="search__status">
@@ -636,22 +651,27 @@ export default function App() {
                   </ul>
                 </section>
               )}
-              <NearbyRecommendations key={owner ?? 'local'} places={places} onPosition={setMyPos}
-                onPick={pickSearchResult} onQuickSave={quickSave} onOpenSaved={openSavedResult}
-                onShowMap={showNearbyOnMap} onClearMap={() => setNearbyMap(null)}
-                getMapCenter={() => {
-                  const center = map?.getCenter();
-                  return center && [center.lat, center.lng];
-                }} />
-              <div className="tools__grid">
-                <button type="button" className="btn btn--secondary" onClick={() => locateMe(here => { setSheetOpen(false); map?.flyTo(here, 16); })}>내 위치</button>
-                <button type="button" className="btn btn--secondary" onClick={() => setStatsOpen(true)}>통계</button>
-                <button type="button" className="btn btn--secondary" onClick={() => shareList(shown, '지금 보이는')}>목록 공유</button>
-              </div>
-              <p className="message" role="status">{message}</p>
-            </div>
+            </section>
 
-            {searchScope === 'kakao' && savedList}
+            {searchScope === 'kakao' && places.length > 0 && (
+              <>
+                <details className="saved-filters">
+                  <summary>{filtersActive ? '필터 및 모음 · 적용 중' : '필터 및 모음'}</summary>
+                  {filterControls}
+                </details>
+                {savedList}
+              </>
+            )}
+
+            <div className="tools__grid" role="group" aria-label="지도와 목록 도구">
+              <button type="button" className="btn btn--secondary" onClick={() => locateMe(here => { setSheetOpen(false); map?.flyTo(here, 16); })}>내 위치</button>
+              <button type="button" className="btn btn--secondary" onClick={() => setStatsOpen(true)}>통계</button>
+              {places.length > 0 && (
+                <button type="button" className="btn btn--secondary" disabled={!shown.length}
+                  onClick={() => shareList(shown, '지금 보이는')}>목록 공유</button>
+              )}
+            </div>
+            <p className="message" role="status">{message}</p>
 
             {backupDue && (
               <BackupNotice daysAgo={lastBackup ? Math.floor((now - lastBackup) / DAY) : null}
@@ -667,7 +687,7 @@ export default function App() {
           </div>
       </aside>
 
-      <main className="map-wrap">
+      <main className="map-wrap" aria-label="맛집 지도">
         <MapView setMap={setMap} places={shown} pickIds={visiblePickIds} markerRefs={markerRefs} myPos={myPos} near={filters.near}
           draft={form?.latlng} shared={shared} nearby={nearbyMarkers} onMapClick={onMapClick} onNearbySave={quickSave}
           onEdit={p => openForm([p.lat, p.lng], p)} />
@@ -686,10 +706,12 @@ export default function App() {
             </div>
           ) : (
             <>
-              <button type="button" className="btn map-controls__area" aria-pressed={mapAreaOnly}
-                disabled={!map} onClick={toggleMapArea}>
-                {mapAreaOnly ? '지도 범위 필터 해제' : '이 지도 안의 맛집만 보기'}
-              </button>
+              {places.length > 0 && (
+                <button type="button" className="btn map-controls__area" aria-pressed={mapAreaOnly}
+                  disabled={!map} onClick={toggleMapArea}>
+                  {mapAreaOnly ? '지도 범위 필터 해제' : '이 지도 안의 맛집만 보기'}
+                </button>
+              )}
               {nearbyMarkers.length > 0 && (
                 <div className="map-nearby">
                   <span role="status">{nearbyMap.source === 'map' ? '지도 중심 추천' : '주변 추천'} {nearbyMarkers.length}곳</span>

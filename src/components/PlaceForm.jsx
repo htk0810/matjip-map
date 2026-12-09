@@ -65,7 +65,7 @@ export default function PlaceForm({ place, preset, latlng, places, collections, 
       <div className="place-form__head">
         <div className="place-form__title">
           <h2>{place ? '맛집 수정' : '새 맛집 추가'}</h2>
-          <button type="button" className="tool tool--icon" aria-label="편집 닫기" onClick={onCancel}>✕</button>
+          <button type="button" className="tool" aria-label="편집 닫기" onClick={onCancel}>닫기</button>
         </div>
         {!place && <p className="muted">지도를 누르면 위치를 옮길 수 있어요.</p>}
       </div>
@@ -180,7 +180,7 @@ export default function PlaceForm({ place, preset, latlng, places, collections, 
         </p>
       )}
 
-      <div className="btn-row">
+      <div className="btn-row place-form__actions">
         {showDuplicate && (
           <button type="button" className="btn btn--primary" disabled={!dayIsValid} onClick={() => onMerge(duplicate, {
             ...candidate,

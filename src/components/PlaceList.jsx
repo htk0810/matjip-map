@@ -23,18 +23,20 @@ function PlaceCard({ p, myPos, onFocus, onEdit, onShare, onDelete, onAgain, onVi
         </span>
       </button>
       <div className="place__actions">
-        <a className="link" href={kakaoLink(p)} target="_blank" rel="noopener">카카오맵</a>
-        <button type="button" className="link-button" aria-label={`${p.name} 방문 기록`} onClick={() => onVisits(p)}>방문 기록</button>
-        <span className="place__tools">
+        <div className="place__links">
+          <a className="link" href={kakaoLink(p)} target="_blank" rel="noopener">카카오맵</a>
+          <button type="button" className="link-button" aria-label={`${p.name} 방문 기록`} onClick={() => onVisits(p)}>방문 기록</button>
           {p.status === 'visited' && (
             visitedToday
               ? <button type="button" className="tool" disabled>오늘 방문함</button>
               : <button type="button" className="tool" onClick={() => onAgain(p)}>또 갔어요</button>
           )}
-          <button type="button" className="tool tool--icon" aria-label={`${p.name} 수정`} title="수정" onClick={() => onEdit(p)}>✎</button>
-          <button type="button" className="tool tool--icon" aria-label={`${p.name} 공유`} title="공유" onClick={() => onShare(p)}>↗</button>
-          <button type="button" className="tool tool--icon tool--danger" aria-label={`${p.name} 삭제`} title="삭제" onClick={() => onDelete(p)}>✕</button>
-        </span>
+        </div>
+        <div className="place__tools" role="group" aria-label={`${p.name} 관리`}>
+          <button type="button" className="tool" aria-label={`${p.name} 수정`} onClick={() => onEdit(p)}>수정</button>
+          <button type="button" className="tool" aria-label={`${p.name} 공유`} onClick={() => onShare(p)}>공유</button>
+          <button type="button" className="tool tool--danger" aria-label={`${p.name} 삭제`} onClick={() => onDelete(p)}>삭제</button>
+        </div>
       </div>
     </li>
   );
@@ -42,7 +44,12 @@ function PlaceCard({ p, myPos, onFocus, onEdit, onShare, onDelete, onAgain, onVi
 
 export default function PlaceList({ shown, total, searching, ...handlers }) {
   if (total === 0) {
-    return <p className="empty">지도를 누르거나 가게를 검색해서 첫 맛집을 추가해 보세요.</p>;
+    return (
+      <div className="empty">
+        <strong>아직 저장한 맛집이 없어요</strong>
+        <p>가게 이름을 검색하거나 지도에서 위치를 눌러 추가해 보세요.</p>
+      </div>
+    );
   }
   if (shown.length === 0) {
     return <p className="empty">{searching ? '검색어와 현재 필터에 맞는 맛집이 없어요.' : '지금 고른 필터에 맞는 맛집이 없어요.'}</p>;
