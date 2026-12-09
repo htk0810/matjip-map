@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findNearbyFood } from '../src/lib/nearby.js';
+import { findNearbyFood, getCurrentLocation } from '../src/lib/nearby.js';
 
 const center = [37.56, 126.97];
 const found = places => [places, 'OK'];
@@ -53,4 +53,19 @@ test('주변 추천은 모두 실패한 경우와 가까운 가게가 없는 경
   assert.deepEqual(await findNearbyFood(center, mapsWith({ FD6: [[], 'ZERO_RESULT'], CE7: [[], 'ZERO_RESULT'] })),
     { results: [], partial: false });
   await assert.rejects(findNearbyFood(center, mapsWith({ FD6: [[], 'ERROR'], CE7: [[], 'ERROR'] })));
+});
+
+test('사이트에서 위치 권한을 허용했는데 위치 접근이 거절되면 기기 설정을 안내한다', async () => {
+  const geolocation = { getCurrentPosition: (_, fail) => fail({ code: 1 }) };
+  const permissions = { query: async ({ name }) => {
+    assert.equal(name, 'geolocation');
+    return { state: 'granted' };
+  } };
+  await assert.rejects(getCurrentLocation({ geolocation, permissions }), /사이트 위치 권한은 허용됐지만/);
+});
+
+test('위치 요청이 차단됐거나 시간이 초과됐을 때 다른 안내를 보여 준다', async () => {
+  const failed = code => ({ getCurrentPosition: (_, fail) => fail({ code }) });
+  await assert.rejects(getCurrentLocation({ geolocation: failed(1), permissions: undefined }), /위치 접근이 차단/);
+  await assert.rejects(getCurrentLocation({ geolocation: failed(3) }), /시간이 초과/);
 });

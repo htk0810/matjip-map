@@ -51,6 +51,7 @@ export default function App() {
   const [removed, setRemoved] = useState(null);
   const [message, setMessage] = useState('');         // 버튼 아래 안내 한 줄
   const [pickIds, setPickIds] = useState([]);
+  const [nearbyMap, setNearbyMap] = useState(null);
   const [lastBackup, setLastBackup] = useState(() => readNumber('lastBackup'));
   const [snoozeUntil, setSnoozeUntil] = useState(() => readNumber('backupSnoozeUntil'));
   const [map, setMap] = useState(null);
@@ -69,6 +70,7 @@ export default function App() {
     setSavedTarget(null);
     setFocusDestination(null);
     setPickIds([]);
+    setNearbyMap(null);
     setFilters(ALL_FILTERS);
     setSelectedCollection('');
     setCollectionsOpen(false);
@@ -103,10 +105,10 @@ export default function App() {
   useEffect(() => {
     if (!map || !places.length || (framedLibrary.current?.map === map && framedLibrary.current.owner === owner)) return;
     framedLibrary.current = { map, owner };
-    if (shared || location.hash.startsWith('#share=')) return;
+    if (nearbyMap || shared || location.hash.startsWith('#share=')) return;
     map.fitBounds(L.latLngBounds(places.map(p => [p.lat, p.lng])),
       { maxZoom: 15, padding: [48, 48], paddingBottomRight: [0, mapBottomPadding()] });
-  }, [map, owner, places, shared]);
+  }, [map, owner, places, shared, nearbyMap]);
 
   const mapAreaOnly = !!mapBounds;
   useEffect(() => {
@@ -129,12 +131,17 @@ export default function App() {
   const picks = pickIds.map(id => shown.find(p => p.id === id && p.status === 'want')).filter(Boolean);
   const visiblePickIds = new Set(picks.map(p => p.id));
   const visitPlace = places.find(p => p.id === visitPlaceId);
+  const nearbyMarkers = nearbyMap?.results.map(result => ({
+    result, source: nearbyMap.source,
+    saved: places.find(place => place.kakaoId && String(place.kakaoId) === String(result.id))
+  })) || [];
 
   // 지도에서 가게로 이동하고 말풍선을 연다. 휴대폰이면 서랍을 접어 지도가 보이게 한다
   const focusPlace = useCallback((p, openPopup = true) => {
     setSheetOpen(false);
-    map?.flyTo([p.lat, p.lng], 16);
-    if (openPopup) markerRefs.current[p.id]?.openPopup();
+    const marker = markerRefs.current[p.id];
+    map?.flyTo(openPopup && marker ? marker.getLatLng() : [p.lat, p.lng], 16);
+    if (openPopup) marker?.openPopup();
   }, [map]);
 
   useEffect(() => {
@@ -387,6 +394,16 @@ export default function App() {
     });
   }
 
+  function showNearbyOnMap(results, source) {
+    if (!map || !results.length) return;
+    map.closePopup();
+    setNearbyMap({ results, source });
+    setSheetOpen(false);
+    map.fitBounds(L.latLngBounds(results.map(result => [Number(result.y), Number(result.x)])), {
+      maxZoom: results.length > 1 ? 18 : 16, paddingTopLeft: [40, 136], paddingBottomRight: [40, mapBottomPadding(40) + 8]
+    });
+  }
+
   // ───── 공유 보내기 ─────
   async function shareList(list, label) {
     if (list.length === 0) return setMessage('공유할 맛집이 없어요.');
@@ -620,7 +637,12 @@ export default function App() {
                 </section>
               )}
               <NearbyRecommendations key={owner ?? 'local'} places={places} onPosition={setMyPos}
-                onPick={pickSearchResult} onQuickSave={quickSave} onOpenSaved={openSavedResult} />
+                onPick={pickSearchResult} onQuickSave={quickSave} onOpenSaved={openSavedResult}
+                onShowMap={showNearbyOnMap} onClearMap={() => setNearbyMap(null)}
+                getMapCenter={() => {
+                  const center = map?.getCenter();
+                  return center && [center.lat, center.lng];
+                }} />
               <div className="tools__grid">
                 <button type="button" className="btn btn--secondary" onClick={() => locateMe(here => { setSheetOpen(false); map?.flyTo(here, 16); })}>내 위치</button>
                 <button type="button" className="btn btn--secondary" onClick={() => setStatsOpen(true)}>통계</button>
@@ -647,7 +669,7 @@ export default function App() {
 
       <main className="map-wrap">
         <MapView setMap={setMap} places={shown} pickIds={visiblePickIds} markerRefs={markerRefs} myPos={myPos} near={filters.near}
-          draft={form?.latlng} shared={shared} onMapClick={onMapClick}
+          draft={form?.latlng} shared={shared} nearby={nearbyMarkers} onMapClick={onMapClick} onNearbySave={quickSave}
           onEdit={p => openForm([p.lat, p.lng], p)} />
         <div className={`map-controls${sheetOpen ? ' map-controls--sheet-open' : ''}`}>
           {form?.moving ? (
@@ -663,10 +685,18 @@ export default function App() {
               </div>
             </div>
           ) : (
-            <button type="button" className="btn map-controls__area" aria-pressed={mapAreaOnly}
-              disabled={!map} onClick={toggleMapArea}>
-              {mapAreaOnly ? '지도 범위 필터 해제' : '이 지도 안의 맛집만 보기'}
-            </button>
+            <>
+              <button type="button" className="btn map-controls__area" aria-pressed={mapAreaOnly}
+                disabled={!map} onClick={toggleMapArea}>
+                {mapAreaOnly ? '지도 범위 필터 해제' : '이 지도 안의 맛집만 보기'}
+              </button>
+              {nearbyMarkers.length > 0 && (
+                <div className="map-nearby">
+                  <span role="status">{nearbyMap.source === 'map' ? '지도 중심 추천' : '주변 추천'} {nearbyMarkers.length}곳</span>
+                  <button type="button" className="link-button" onClick={() => setNearbyMap(null)}>추천 핀 숨기기</button>
+                </div>
+              )}
+            </>
           )}
         </div>
       </main>

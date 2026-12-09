@@ -1,7 +1,7 @@
 // 지도: 내 맛집 핀, 새로 추가할 자리(임시 핀), 내 위치, 거리 원, 친구가 보낸 맛집
 import L from 'leaflet';
 import { MapContainer, TileLayer, Marker, Popup, Circle, CircleMarker, ZoomControl, useMapEvents } from 'react-leaflet';
-import { COLORS, LABELS, TAG_ICONS, NO_TAG_ICON, kakaoLink } from '../lib/places.js';
+import { COLORS, LABELS, TAG_ICONS, NO_TAG_ICON, formatDistance, kakaoLink, tagFromCategory } from '../lib/places.js';
 
 // 동그란 그림 핀. 바탕색은 가본 곳(빨강)/가고 싶은 곳(파랑), 가운데 그림은 음식 종류
 function pinIcon(background, emoji, extraClass = '') {
@@ -23,8 +23,11 @@ function ClickCatcher({ onMapClick }) {
 }
 
 export default function MapView({
-  setMap, places, pickIds, markerRefs, myPos, near, draft, shared, onMapClick, onEdit
+  setMap, places, pickIds, markerRefs, myPos, near, draft, shared, nearby, onMapClick, onEdit, onNearbySave
 }) {
+  const nearbyIds = new Set(nearby.map(({ result }) => String(result.id)));
+  const savedMarkers = places.filter(place => !nearbyIds.has(String(place.kakaoId)));
+
   return (
     <MapContainer center={[37.5665, 126.978]} zoom={13} ref={setMap} className="map" zoomControl={false}>
       <TileLayer
@@ -39,7 +42,7 @@ export default function MapView({
           pathOptions={{ color: '#2e9e5b', weight: 1, fillOpacity: 0.06 }} />
       )}
 
-      {places.map(p => (
+      {savedMarkers.map(p => (
         <Marker
           key={p.id}
           position={[p.lat, p.lng]}
@@ -63,6 +66,36 @@ export default function MapView({
           </Popup>
         </Marker>
       ))}
+
+      {nearby.map(({ result, saved, source }) => {
+        const tag = saved?.tag || tagFromCategory(result.category_name);
+        const address = result.road_address_name || result.address_name;
+        return (
+          <Marker key={`nearby-${result.id}`} position={[Number(result.y), Number(result.x)]}
+            icon={pinIcon('#087770', TAG_ICONS[tag] || NO_TAG_ICON, 'pin--nearby')}
+            title={result.place_name} alt={`주변 추천 ${result.place_name}`} zIndexOffset={1100}
+            ref={saved ? el => { if (el) markerRefs.current[saved.id] = el; else delete markerRefs.current[saved.id]; } : undefined}>
+            <Popup>
+              <div className="popup">
+                <strong className="popup__name">{result.place_name}</strong>
+                <span className="popup__meta">
+                  {source === 'map' ? '지도 중심에서' : '내 위치에서'} {formatDistance(result.distanceMeters)}
+                  {saved ? ` · ${LABELS[saved.status]}` : ''}
+                </span>
+                {address && <span className="popup__meta">{address}</span>}
+                <div className="popup__actions">
+                  <a className="link" href={kakaoLink({ kakaoId: result.id })} target="_blank" rel="noopener">카카오맵</a>
+                  {saved ? (
+                    <button type="button" className="link-button" onClick={() => onEdit(saved)}>수정</button>
+                  ) : (
+                    <button type="button" className="link-button" onClick={() => onNearbySave(result)}>가고 싶은 곳에 저장</button>
+                  )}
+                </div>
+              </div>
+            </Popup>
+          </Marker>
+        );
+      })}
 
       {shared && shared.map((s, i) => (
         <Marker key={`shared-${i}`} position={[s.lat, s.lng]}
