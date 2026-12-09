@@ -175,3 +175,23 @@ test('computeStats: 해가 바뀌는 달과 빈 목록도 처리한다', async (
   assert.deepEqual(s.recent, []);
 });
 
+test('findDuplicate: 같은 카카오 장소, 또는 비슷한 이름이 300m 안이면 중복으로 찾는다', async () => {
+  const { run, exec } = app();
+  exec(`var saved = [
+    { id: 1, name: '카츠 디나인 신대방삼거리 본점', lat: 37.49851, lng: 126.92924, kakaoId: '1548241074' },
+    { id: 2, name: '스타벅스 보라매점', lat: 37.4930, lng: 126.9240, kakaoId: '999' }
+  ]`);
+  const dup = c => run(`findDuplicate(${JSON.stringify(c)}, saved)?.id`);
+  // 실제로 있었던 일: 지도를 클릭해 "카츠디나인"을 약 200m 떨어진 곳에 넣었다
+  assert.equal(await dup({ id: 9, name: '카츠디나인', lat: 37.49687, lng: 126.92800 }), 1);
+  // 같은 카카오 장소면 이름·위치와 상관없이 중복
+  assert.equal(await dup({ id: 9, name: '아무이름', lat: 37.0, lng: 127.0, kakaoId: '1548241074' }), 1);
+  // 체인점 다른 지점: 이름이 겹쳐도 300m보다 멀면 다른 가게
+  assert.equal(await dup({ id: 9, name: '스타벅스', lat: 37.5100, lng: 126.9240 }), undefined);
+  // 가까워도 이름이 다르면 다른 가게
+  assert.equal(await dup({ id: 9, name: '김밥천국', lat: 37.49851, lng: 126.92924 }), undefined);
+  // 한 글자 이름은 너무 흔해서 이름으로는 비교하지 않는다
+  assert.equal(await dup({ id: 9, name: '카', lat: 37.49851, lng: 126.92924 }), undefined);
+  // 자기 자신은 중복이 아니다(수정할 때)
+  assert.equal(await run(`findDuplicate(saved[0], saved)`), undefined);
+});

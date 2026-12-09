@@ -29,7 +29,7 @@ document.getElementById('searchForm').onsubmit = (ev) => {
     results.forEach(r => {
       const li = document.createElement('li');
       li.innerHTML = `
-        <div class="name">${escapeHtml(r.place_name)}</div>
+        <div class="name">${escapeHtml(r.place_name)}${places.some(p => p.kakaoId === r.id) ? ' <span class="saved">✓ 저장됨</span>' : ''}</div>
         <div class="meta">${escapeHtml(r.road_address_name || r.address_name)}</div>
         <div class="meta">${escapeHtml(r.category_name)}</div>`;
       li.onclick = () => {

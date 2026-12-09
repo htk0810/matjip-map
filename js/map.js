@@ -118,6 +118,7 @@ function openForm(latlng, place, preset) {
       </select>
     </label>
     <label>메모 <textarea name="memo" rows="2" placeholder="추천 메뉴, 분위기 등"></textarea></label>
+    <p class="dup-warning" hidden></p>
     <button type="submit">${place ? '수정 저장' : '저장'}</button>`;
 
   // 수정이면 기존 값을 채워 넣는다
@@ -150,6 +151,17 @@ function openForm(latlng, place, preset) {
       if (becameVisited) addVisit(place);   // 가고 싶은 곳 → 가본 곳: 오늘을 첫 방문으로
     } else {
       const added = { id: Date.now(), ...data, lat: latlng.lat, lng: latlng.lng, kakaoId: preset?.kakaoId };
+      // 이미 저장한 가게 같으면 한 번 알려주고, 저장을 한 번 더 누르면 그대로 추가한다
+      const dup = findDuplicate(added, places);
+      if (dup && !form.dataset.dupOk) {
+        form.dataset.dupOk = '1';
+        const warning = form.querySelector('.dup-warning');
+        const meters = map.distance([added.lat, added.lng], [dup.lat, dup.lng]);
+        warning.textContent = `⚠️ 이미 저장한 "${dup.name}"(${formatDistance(meters)} 거리)과 같은 가게 같아요. 그래도 추가하려면 한 번 더 누르세요.`;
+        warning.hidden = false;
+        form.querySelector('button[type=submit]').textContent = '그래도 저장';
+        return;
+      }
       if (added.status === 'visited') addVisit(added);
       places.push(added);
     }

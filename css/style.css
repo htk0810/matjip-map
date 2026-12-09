@@ -44,6 +44,8 @@ li .del { float: right; border: none; background: none; color: #c33; cursor: poi
 .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 4px; }
 form label { display: block; font-size: 13px; margin-top: 6px; }
 form input, form select, form textarea { width: 100%; padding: 4px; }
+.dup-warning { color: #c0392b; font-size: 13px; margin: 8px 0 0; }
+.saved { color: #27ae60; font-size: 12px; font-weight: normal; }
 form button { margin-top: 8px; width: 100%; padding: 6px; }
 .handle { display: none; }
 
