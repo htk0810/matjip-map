@@ -65,7 +65,7 @@ export default function PlaceForm({ place, preset, latlng, places, collections, 
       <div className="place-form__head">
         <div className="place-form__title">
           <h2>{place ? '맛집 수정' : '새 맛집 추가'}</h2>
-          <button type="button" className="tool" aria-label="편집 닫기" onClick={onCancel}>닫기</button>
+          {/* 닫기는 아래 고정된 "취소" 버튼 하나로 한다 (위·아래에 같은 버튼이 두 개 있으면 헷갈려서) */}
         </div>
         {!place && <p className="muted">지도를 누르면 위치를 옮길 수 있어요.</p>}
       </div>

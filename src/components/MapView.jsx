@@ -238,8 +238,12 @@ export default function MapView({
               </button>
             </MapOverlay>
           ))}
-          {draft && <MapOverlay map={map} position={draft} zIndex={6} clickable={false}>
-            <span className="pin pin--draft" aria-hidden="true">＋</span>
+          {/* 새로 추가할 자리: 끝이 그 위치를 가리키는 빨간 물방울 핀 + 바닥에서 퍼지는 원 */}
+          {draft && <MapOverlay map={map} position={draft} yAnchor={1} zIndex={6} clickable={false}>
+            <span className="draft-pin" aria-hidden="true">
+              <span className="draft-pin__ring" />
+              <span className="draft-pin__head"><span>＋</span></span>
+            </span>
           </MapOverlay>}
           {popupPosition && <MapOverlay map={map} position={popupPosition} yAnchor={1} zIndex={7} keepVisible>
             <div className={`map-balloon${selected ? ' map-balloon--pin' : ''}`} onKeyDown={event => {
