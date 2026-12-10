@@ -1,6 +1,6 @@
 // 맛집 목록: 카드 하나에 이름·분류·거리·별점·방문 기록·메모와 버튼들
 import { useEffect } from 'react';
-import { COLORS, LABELS, TAG_ICONS, NO_TAG_ICON, distanceTo, formatDistance, visitText, today, kakaoLink } from '../lib/places.js';
+import { COLORS, LABELS, TAG_ICONS, NO_TAG_ICON, distanceTo, formatDistance, visitText, today, kakaoLink, directionsLink } from '../lib/places.js';
 
 function PlaceCard({ p, myPos, onFocus, onEdit, onShare, onDelete, onAgain, onVisits }) {
   const visitedToday = p.visits?.includes(today());
@@ -39,11 +39,12 @@ function PlaceCard({ p, myPos, onFocus, onEdit, onShare, onDelete, onAgain, onVi
             ? <span className="bar-btn bar-btn--done">✓ 오늘 방문</span>
             : <button type="button" className="bar-btn bar-btn--accent" onClick={() => onAgain(p)}>또 갔어요</button>
         )}
+        <a className="bar-btn" href={directionsLink(p)} target="_blank" rel="noopener" aria-label={`${p.name} 길찾기 (카카오맵)`}>길찾기</a>
         <a className="bar-btn" href={kakaoLink(p)} target="_blank" rel="noopener">카카오맵</a>
-        <button type="button" className="bar-btn" aria-label={`${p.name} 방문 기록`} onClick={() => onVisits(p)}>방문 기록</button>
         <details className="more">
           <summary className="bar-btn more__toggle" aria-label={`${p.name} 관리 메뉴`}>⋯</summary>
           <div className="more__menu" role="group" aria-label={`${p.name} 관리`}>
+            <button type="button" onClick={e => { closeMenu(e); onVisits(p); }}>방문 기록</button>
             <button type="button" onClick={e => { closeMenu(e); onEdit(p); }}>수정</button>
             <button type="button" onClick={e => { closeMenu(e); onShare(p); }}>공유</button>
             <button type="button" className="more__danger" onClick={e => { closeMenu(e); onDelete(p); }}>삭제</button>

@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {
   formatDistance, tagFromCategory, today, withVisit, visitText, matches, ALL_FILTERS,
   findDuplicate, cleanImported, matchesSavedSearch, sortPlaces, pickUnvisited, mergePlaces,
-  changeVisit, changeCollectionMembers, renameCollection, groupKakaoResults
+  changeVisit, changeCollectionMembers, renameCollection, groupKakaoResults, directionsLink
 } from '../src/lib/places.js';
 import { computeStats } from '../src/lib/stats.js';
 import { encodeShare, decodeShare, toBase64Url, isDuplicate } from '../src/lib/share.js';
@@ -259,4 +259,11 @@ test('모음 관리: 선택한 맛집만 담거나 빼고 모음 전체의 이�
   const removed = changeCollectionMembers(renamed, new Set([2]), '단골', false);
   assert.deepEqual(removed.map(p => p.collections), [['단골'], undefined, ['단골']]);
   assert.equal(places[1].collections, undefined);
+});
+
+test('directionsLink: 이름·위도·경도로 카카오 길찾기 링크를 만들고 쉼표는 빈칸으로 바꾼다', () => {
+  assert.equal(directionsLink({ name: '커피집도씨', lat: 37.5, lng: 126.9 }),
+    `https://map.kakao.com/link/to/${encodeURIComponent('커피집도씨')},37.5,126.9`);
+  assert.equal(directionsLink({ name: 'A,B', lat: 1, lng: 2 }),
+    `https://map.kakao.com/link/to/${encodeURIComponent('A B')},1,2`);
 });

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { COLORS, LABELS, TAG_ICONS, NO_TAG_ICON, formatDistance, kakaoLink, tagFromCategory } from '../lib/places.js';
+import { COLORS, LABELS, TAG_ICONS, NO_TAG_ICON, formatDistance, kakaoLink, directionsLink, tagFromCategory } from '../lib/places.js';
 
 const toPosition = latLng => [latLng.getLat(), latLng.getLng()];
 
@@ -140,6 +140,7 @@ export default function MapView({
         </span>
         {p.memo && <p className="popup__memo">{p.memo}</p>}
         <div className="popup__actions">
+          <a className="link" href={directionsLink(p)} target="_blank" rel="noopener">길찾기</a>
           <a className="link" href={kakaoLink(p)} target="_blank" rel="noopener">카카오맵에서 보기</a>
           <button type="button" className="link-button" onClick={() => onEdit(p)}>수정</button>
         </div>

@@ -192,6 +192,13 @@ export function kakaoLink(p) {
     : `https://map.kakao.com/link/search/${encodeURIComponent(p.name)}`;
 }
 
+// 카카오맵 길찾기 링크: 출발지는 카카오맵이 지금 위치로 잡는다.
+// 형식이 "이름,위도,경도"라서 이름 안의 쉼표는 빈칸으로 바꾼다
+export function directionsLink(p) {
+  const name = String(p.name || '맛집').replace(/,/g, ' ');
+  return `https://map.kakao.com/link/to/${encodeURIComponent(name)},${p.lat},${p.lng}`;
+}
+
 // 가져오기 파일 한 줄을 검사해서 안전한 맛집 객체로 바꾼다. 쓸 수 없으면 null
 export function cleanImported(p) {
   if (!p || typeof p.name !== 'string' || !p.name.trim()
