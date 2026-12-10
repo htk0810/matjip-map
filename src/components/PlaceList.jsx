@@ -1,6 +1,13 @@
 // 맛집 목록: 카드 하나에 이름·분류·거리·별점·방문 기록·메모와 버튼들
 import { useEffect } from 'react';
+import { usePhotoUrl } from '../lib/photos.js';
 import { COLORS, LABELS, TAG_ICONS, NO_TAG_ICON, distanceTo, formatDistance, visitText, today, kakaoLink, directionsLink } from '../lib/places.js';
+
+// 카드 오른쪽 사진 (없으면 아무것도 안 그림)
+function PlaceThumb({ id }) {
+  const url = usePhotoUrl(id);
+  return url ? <img className="place__thumb" src={url} alt="" /> : null;
+}
 
 function PlaceCard({ p, myPos, onFocus, onEdit, onShare, onDelete, onAgain, onVisits }) {
   const visitedToday = p.visits?.includes(today());
@@ -32,6 +39,7 @@ function PlaceCard({ p, myPos, onFocus, onEdit, onShare, onDelete, onAgain, onVi
             </span>
           )}
         </span>
+        <PlaceThumb id={p.id} />
       </button>
       <div className="place__bar">
         {p.status === 'visited' && (

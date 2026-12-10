@@ -1,4 +1,5 @@
 // 앱 전체: 상태(맛집 목록·필터·내 위치·폼)를 들고, 왼쪽(휴대폰은 아래 서랍) 패널과 지도를 그린다
+import { setPhoto, deletePhoto } from './lib/photos.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ALL_FILTERS, matches, matchesSavedSearch, sortPlaces, pickUnvisited, distanceTo, formatDistance,
@@ -182,7 +183,7 @@ export default function App() {
     setForm(current => current && ({ ...current, latlng, preset: { ...current.preset, kakaoId: result.id } }));
     map?.moveTo(latlng, 3);
   }
-  function savePlace(data) {
+  function savePlace(data, photo) {
     let saved;
     if (form.place) {
       const current = places.find(p => p.id === form.place.id);
@@ -197,6 +198,11 @@ export default function App() {
     } else {
       saved = { id: crypto.randomUUID(), ...data, lat: form.latlng[0], lng: form.latlng[1], kakaoId: form.preset?.kakaoId };
       setPlaces(ps => [...ps, saved]);
+    }
+    // 사진은 맛집 목록과 따로 이 기기(IndexedDB)에 저장한다
+    if (photo !== undefined) {
+      (photo ? setPhoto(saved.id, photo) : deletePhoto(saved.id))
+        .catch(() => setMessage('사진을 저장하지 못했어요. 브라우저 저장 공간을 확인해 주세요.'));
     }
     revealSavedPlace(saved);
     setForm(null);

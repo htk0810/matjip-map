@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
+import { usePhotoUrl } from '../lib/photos.js';
 import { COLORS, LABELS, TAG_ICONS, NO_TAG_ICON, formatDistance, kakaoLink, directionsLink, tagFromCategory } from '../lib/places.js';
 
 const toPosition = latLng => [latLng.getLat(), latLng.getLng()];
@@ -86,6 +87,12 @@ function DistanceCircle({ map: { maps, native }, position: [lat, lng], radius })
   return null;
 }
 
+// 말풍선 맨 위 사진 (없으면 아무것도 안 그림)
+function PopupPhoto({ id }) {
+  const url = usePhotoUrl(id);
+  return url ? <img className="popup__photo" src={url} alt="" /> : null;
+}
+
 export default function MapView({
   setMap, places, pickIds, myPos, near, draft, addSpot, onAddHere, onCancelAdd, shared, nearby, onMapClick, onEdit, onNearbySave
 }) {
@@ -134,6 +141,7 @@ export default function MapView({
     zIndex: pickIds.has(p.id) ? 3 : 1,
     content: (
       <div className="popup">
+        <PopupPhoto id={p.id} />
         <strong className="popup__name">{p.name}</strong>
         <span className="popup__meta">
           {LABELS[p.status]}{p.tag ? ` · ${p.tag}` : ''}{p.status === 'visited' && p.rating > 0 ? ` · ${'★'.repeat(p.rating)}` : ''}

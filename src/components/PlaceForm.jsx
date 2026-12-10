@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { TAGS, TAG_ICONS, distance, formatDistance, findDuplicate, cleanCollectionNames, today, withVisit, validVisitDate } from '../lib/places.js';
 import SearchBox from './SearchBox.jsx';
+import { shrinkPhoto, usePhotoUrl } from '../lib/photos.js';
 
 export default function PlaceForm({ place, preset, latlng, places, collections, initialCollections, onSave, onMerge, onCancel, onMovePin, onKakaoPosition, moving }) {
   const [name, setName] = useState(place?.name ?? preset?.name ?? '');
@@ -16,6 +17,26 @@ export default function PlaceForm({ place, preset, latlng, places, collections, 
   const [nameError, setNameError] = useState('');
   const [warnedMatch, setWarnedMatch] = useState(null);
   const [positionSearch, setPositionSearch] = useState(false);
+  // 사진: undefined = 그대로, null = 지우기, Blob = 새 사진 (저장 버튼을 눌러야 실제로 바뀐다)
+  const [photo, setPhoto] = useState(undefined);
+  const [photoError, setPhotoError] = useState('');
+  const savedPhotoUrl = usePhotoUrl(place?.id);
+  const [newPhotoUrl, setNewPhotoUrl] = useState(null);
+  useEffect(() => () => { if (newPhotoUrl) URL.revokeObjectURL(newPhotoUrl); }, [newPhotoUrl]);
+  const photoUrl = photo === undefined ? savedPhotoUrl : photo ? newPhotoUrl : null;
+  async function pickPhoto(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    if (!file) return;
+    setPhotoError('');
+    try {
+      const blob = await shrinkPhoto(file);
+      setPhoto(blob);
+      setNewPhotoUrl(URL.createObjectURL(blob));
+    } catch {
+      setPhotoError('이 사진은 열 수 없어요. 다른 사진을 골라 주세요.');
+    }
+  }
   const positionPanel = useRef(null);
 
   useEffect(() => {
@@ -56,7 +77,7 @@ export default function PlaceForm({ place, preset, latlng, places, collections, 
       setWarnedMatch(matchKey);
       return;
     }
-    onSave(data);
+    onSave(data, photo);
   }
 
   return (
@@ -145,6 +166,29 @@ export default function PlaceForm({ place, preset, latlng, places, collections, 
         <label htmlFor="placeMemo">메모</label>
         <textarea id="placeMemo" className="field" rows="3" placeholder="추천 메뉴, 분위기 등"
           value={memo} onChange={e => setMemo(e.target.value)} />
+      </div>
+
+      <div className="form-row">
+        <span className="form-label" id="placePhotoLabel">사진 (선택)</span>
+        {photoUrl ? (
+          <div className="photo-field">
+            <img src={photoUrl} alt="고른 맛집 사진" className="photo-field__img" />
+            <div className="photo-field__actions">
+              <label className="btn btn--secondary photo-field__pick">
+                사진 바꾸기
+                <input type="file" accept="image/*" onChange={pickPhoto} aria-labelledby="placePhotoLabel" />
+              </label>
+              <button type="button" className="btn btn--secondary" onClick={() => setPhoto(null)}>사진 빼기</button>
+            </div>
+          </div>
+        ) : (
+          <label className="photo-field__empty">
+            <span aria-hidden="true">📷</span> 사진 고르기
+            <input type="file" accept="image/*" onChange={pickPhoto} aria-labelledby="placePhotoLabel" />
+          </label>
+        )}
+        {photoError && <p className="field__error" role="alert">{photoError}</p>}
+        <p className="muted">사진은 이 기기에만 저장돼요. 다른 기기와 동기화되지 않아요.</p>
       </div>
 
       <fieldset className="form-row">
