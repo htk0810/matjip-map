@@ -90,7 +90,7 @@ export default function SearchBox({ places = [], onPick, onQuickSave, onOpenSave
     <div className="search">
       <form className="search__form" onSubmit={search} role="search">
         <label htmlFor={inputId} className="visually-hidden">가게 이름 검색</label>
-        <input id={inputId} className="field" type="search" placeholder="가게 이름 검색"
+        <input id={inputId} className="field" type="search" placeholder="예: 성수 카페, 스타벅스"
           value={query} onChange={e => setQuery(e.target.value)} onFocus={onFocus} autoComplete="off" />
         <button type="submit" className="btn btn--secondary">검색</button>
       </form>

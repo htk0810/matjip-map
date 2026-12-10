@@ -667,16 +667,13 @@ export default function App() {
               </>
             )}
 
-            <div className="tools__grid" role="group" aria-label="지도와 목록 도구">
-              <button type="button" className="btn btn--secondary" onClick={() => locateMe(here => { setSheetOpen(false); map?.moveTo(here, 4); })}>내 위치</button>
-              {places.length > 0 && (
+            {places.length > 0 && (
+              <div className="tools__grid" role="group" aria-label="목록 도구">
                 <button type="button" className="btn btn--secondary" onClick={() => setStatsOpen(true)}>통계</button>
-              )}
-              {places.length > 0 && (
                 <button type="button" className="btn btn--secondary" disabled={!shown.length}
                   onClick={() => shareList(shown, '지금 보이는')}>목록 공유</button>
-              )}
-            </div>
+              </div>
+            )}
             <p className="message" role="status">{message}</p>
 
             {backupDue && (
@@ -685,15 +682,28 @@ export default function App() {
             )}
             <SyncControls {...library} />
             <footer className="backup">
-              <span className="muted">기록 백업</span>
-              <button type="button" className="link-button" onClick={exportPlaces}>내보내기</button>
-              <button type="button" className="link-button" onClick={() => importInput.current.click()}>가져오기</button>
+              {/* 처음 쓰는 사람에게 "백업·내보내기"는 낯설다: 0곳이면 예전 기록을 불러오는 길만 보여 준다 */}
+              <span className="muted">{places.length ? '기록 파일' : '다른 기기에서 쓰던 기록이 있나요?'}</span>
+              {places.length > 0 && <button type="button" className="link-button" onClick={exportPlaces}>파일로 저장</button>}
+              <button type="button" className="link-button" onClick={() => importInput.current.click()}>파일 불러오기</button>
               <input ref={importInput} type="file" accept=".json,application/json" hidden onChange={importPlaces} />
             </footer>
           </div>
       </aside>
 
       <main className="map-wrap" aria-label="맛집 지도">
+        {/* 지도 앱에서 익숙한 자리(오른쪽 아래)에 둔 내 위치 버튼 */}
+        {!form?.moving && (
+          <button type="button" className="map-locate" aria-label="내 위치로 지도 이동"
+            onClick={() => locateMe(here => { setSheetOpen(false); map?.moveTo(here, 4); })}>
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
+              <circle cx="12" cy="12" r="4" fill="currentColor" />
+              <circle cx="12" cy="12" r="8" fill="none" stroke="currentColor" strokeWidth="2" />
+              <path d="M12 1v4M12 19v4M1 12h4M19 12h4" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
+            </svg>
+            <span>내 위치</span>
+          </button>
+        )}
         <MapView setMap={setMap} places={shown} pickIds={visiblePickIds} myPos={myPos} near={filters.near}
           draft={form?.latlng} addSpot={addSpot} onAddHere={latlng => openForm(latlng)}
           onCancelAdd={() => setAddSpot(null)} shared={shared} nearby={nearbyMarkers} onMapClick={onMapClick} onNearbySave={quickSave}
