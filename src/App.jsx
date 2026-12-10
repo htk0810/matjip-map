@@ -1,10 +1,10 @@
 // 앱 전체: 상태(맛집 목록·필터·내 위치·폼)를 들고, 왼쪽(휴대폰은 아래 서랍) 패널과 지도를 그린다
-import { setPhoto, deletePhoto } from './lib/photos.js';
+import { setPhoto, deletePhoto, movePhoto } from './lib/photos.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ALL_FILTERS, matches, matchesSavedSearch, sortPlaces, pickUnvisited, distanceTo, formatDistance,
   withVisit, tagFromCategory, cleanImported, mergePlaces, findDuplicate, changeVisit, validVisitDate, today,
-  changeCollectionMembers, renameCollection
+  changeCollectionMembers, renameCollection, josa
 } from './lib/places.js';
 import { encodeShare, decodeShare, isDuplicate } from './lib/share.js';
 import MapView from './components/MapView.jsx';
@@ -58,6 +58,16 @@ export default function App() {
   const panelBody = useRef(null);
   const panel = useRef(null);
   const pinPrompt = useRef(null);
+  // 삭제한 가게의 사진은 "되돌리기"를 더는 못 할 때(알림을 닫거나 다른 가게를 지울 때) 이 기기에서 지운다
+  const latestPlaces = useRef(places);
+  latestPlaces.current = places;
+  useEffect(() => {
+    if (!removed) return undefined;
+    const id = removed.place.id;
+    return () => {
+      if (!latestPlaces.current.some(p => p.id === id)) deletePhoto(id).catch(() => {});
+    };
+  }, [removed]);
   const framedLibrary = useRef(null);
 
   useEffect(() => {
@@ -213,7 +223,7 @@ export default function App() {
     if (collection && !saved.collections?.includes(collection)) setSelectedCollection('');
     if (mapBounds && !mapBounds.contains([saved.lat, saved.lng])) setMapBounds(null);
   }
-  function mergePlace(target, incoming) {
+  function mergePlace(target, incoming, photo) {
     const sourceId = form.place?.id;
     const current = places.find(p => p.id === sourceId);
     if (form.place && !current) {
@@ -224,6 +234,15 @@ export default function App() {
     const merged = mergePlaces(target, source);
     setPlaces(ps => ps.filter(p => sourceId === undefined || p.id !== sourceId)
       .map(p => p.id === target.id ? merged : p));
+    // 사진: 폼에서 새로 골랐으면 합쳐진 가게 사진으로 쓰고, "사진 빼기"면 원래 가게 사진만 지운다.
+    // 손대지 않았으면 원래 가게 사진을 합쳐진 가게로 옮긴다 (합쳐진 가게 사진이 이미 있으면 그쪽을 남긴다)
+    const photoFailed = () => setMessage('사진을 저장하지 못했어요. 브라우저 저장 공간을 확인해 주세요.');
+    if (photo) setPhoto(target.id, photo).catch(photoFailed);
+    if (photo !== undefined) {
+      if (sourceId !== undefined) deletePhoto(sourceId).catch(() => {});
+    } else if (sourceId !== undefined) {
+      movePhoto(sourceId, target.id).catch(photoFailed);
+    }
     revealSavedPlace(merged);
     setForm(null);
     setMessage(`“${merged.name}” 기록을 합쳤어요.`);
@@ -247,7 +266,7 @@ export default function App() {
       return next;
     });
     revealSavedPlace(removed.place);
-    setMessage(`“${removed.place.name}”을 복구했어요.`);
+    setMessage(`“${removed.place.name}”${josa(removed.place.name, '을', '를')} 복구했어요.`);
     setRemoved(null);
   }
   function visitAgain(p) {
@@ -321,7 +340,7 @@ export default function App() {
       });
     }
     revealSavedPlace(saved);
-    setMessage(`“${saved.name}”을 가고 싶은 곳에 저장했어요.`);
+    setMessage(`“${saved.name}”${josa(saved.name, '을', '를')} 가고 싶은 곳에 저장했어요.`);
   }
 
   // ───── 내 위치·거리 필터 ─────
@@ -754,7 +773,7 @@ export default function App() {
       )}
       {removed && (
         <div className="undo-notice">
-          <p role="status">“{removed.place.name}”을 삭제했어요.</p>
+          <p role="status">“{removed.place.name}”{josa(removed.place.name, '을', '를')} 삭제했어요.</p>
           <button type="button" className="btn btn--secondary" onClick={undoDelete}>되돌리기</button>
           <button type="button" className="tool tool--icon" aria-label="삭제 알림 닫기" onClick={() => setRemoved(null)}>✕</button>
         </div>

@@ -43,6 +43,14 @@ export async function deletePhoto(id) {
   window.dispatchEvent(new CustomEvent(CHANGED, { detail: keyOf(id) }));
 }
 
+// 합치기: 원래 가게의 사진을 합쳐진 가게로 옮긴다. 합쳐진 가게에 사진이 이미 있으면 그쪽을 남긴다
+export async function movePhoto(fromId, toId) {
+  const blob = await getPhoto(fromId);
+  if (!blob) return;
+  if (!(await getPhoto(toId))) await setPhoto(toId, blob);
+  await deletePhoto(fromId);
+}
+
 // 고른 사진을 긴 변 800px JPEG로 줄인다. 휴대폰 원본(수 MB)을 그대로 넣지 않기 위해서
 export async function shrinkPhoto(file) {
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });

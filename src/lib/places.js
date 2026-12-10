@@ -220,3 +220,11 @@ export function cleanImported(p) {
     visitNotes: notesForDates(visits || [], p.visitNotes)
   };
 }
+
+// 이름 뒤 조사 고르기: 마지막 글자에 받침이 있으면 앞(을·과·이), 없으면 뒤(를·와·가).
+// 한글이 아닌 글자로 끝나면(영어·숫자) 받침을 알 수 없어서 "을(를)"처럼 둘 다 쓴다
+export function josa(word, withFinal, withoutFinal) {
+  const code = String(word ?? '').trim().slice(-1).charCodeAt(0) - 0xac00;
+  if (!(code >= 0 && code <= 11171)) return `${withFinal}(${withoutFinal})`;
+  return code % 28 ? withFinal : withoutFinal;
+}

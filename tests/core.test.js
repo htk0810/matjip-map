@@ -5,7 +5,7 @@ import assert from 'node:assert/strict';
 import {
   formatDistance, tagFromCategory, today, withVisit, visitText, matches, ALL_FILTERS,
   findDuplicate, cleanImported, matchesSavedSearch, sortPlaces, pickUnvisited, mergePlaces,
-  changeVisit, changeCollectionMembers, renameCollection, groupKakaoResults, directionsLink
+  changeVisit, changeCollectionMembers, renameCollection, groupKakaoResults, directionsLink, josa
 } from '../src/lib/places.js';
 import { computeStats } from '../src/lib/stats.js';
 import { encodeShare, decodeShare, toBase64Url, isDuplicate } from '../src/lib/share.js';
@@ -266,4 +266,13 @@ test('directionsLink: 이름·위도·경도로 카카오 길찾기 링크를 �
     `https://map.kakao.com/link/to/${encodeURIComponent('커피집도씨')},37.5,126.9`);
   assert.equal(directionsLink({ name: 'A,B', lat: 1, lng: 2 }),
     `https://map.kakao.com/link/to/${encodeURIComponent('A B')},1,2`);
+});
+
+test('josa: 마지막 글자 받침에 맞춰 조사를 고르고, 한글이 아니면 둘 다 쓴다', () => {
+  assert.equal(josa('QA테스트가게', '과', '와'), '와');
+  assert.equal(josa('모스키친', '과', '와'), '과');
+  assert.equal(josa('커피집도씨', '을', '를'), '를');
+  assert.equal(josa('스타벅스 보라매공원R점', '을', '를'), '을');
+  assert.equal(josa('CU', '을', '를'), '을(를)');
+  assert.equal(josa('', '을', '를'), '을(를)');
 });

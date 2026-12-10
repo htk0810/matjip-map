@@ -1,6 +1,6 @@
 // 맛집 추가·수정 폼. place가 있으면 수정, 없으면 새로 추가(preset은 검색 결과에서 미리 채울 값)
 import { useEffect, useRef, useState } from 'react';
-import { TAGS, TAG_ICONS, distance, formatDistance, findDuplicate, cleanCollectionNames, today, withVisit, validVisitDate } from '../lib/places.js';
+import { TAGS, TAG_ICONS, distance, formatDistance, findDuplicate, cleanCollectionNames, today, withVisit, validVisitDate, josa } from '../lib/places.js';
 import SearchBox from './SearchBox.jsx';
 import { shrinkPhoto, usePhotoUrl } from '../lib/photos.js';
 
@@ -219,8 +219,8 @@ export default function PlaceForm({ place, preset, latlng, places, collections, 
 
       {showDuplicate && (
         <p className="warning" role="alert">
-          “{duplicate.name}”({formatDistance(distance(latlng, [duplicate.lat, duplicate.lng]))} 거리)과
-          같은 가게 같아요. 합치면 두 기록의 메모, 방문 날짜, 맛집 모음이 한 가게에 남아요.
+          {formatDistance(distance(latlng, [duplicate.lat, duplicate.lng]))} 거리에 있는 “{duplicate.name}”{josa(duplicate.name, '과', '와')} 같은
+          가게 같아요. 합치면 두 기록의 메모, 방문 날짜, 맛집 모음이 한 가게에 남아요.
         </p>
       )}
 
@@ -230,7 +230,7 @@ export default function PlaceForm({ place, preset, latlng, places, collections, 
             ...candidate,
             status: place || statusChanged ? candidate.status : duplicate.status,
             rating: place || statusChanged ? candidate.rating : duplicate.rating
-          })}>기존 기록과 합치기</button>
+          }, photo)}>기존 기록과 합치기</button>
         )}
         <button type="submit" className={showDuplicate ? 'btn btn--secondary' : 'btn btn--primary'}>
           {place ? '수정 저장' : showDuplicate ? '별도로 저장' : '저장'}
