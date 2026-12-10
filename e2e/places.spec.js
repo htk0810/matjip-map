@@ -97,3 +97,13 @@ test('같은 가게로 보이는 두 기록을 합치면 메모와 방문이 한
   expect(list[0].memo).toContain('김치가 맛있음');
   expect(list[0].visits).toEqual(['2026-01-05', '2026-02-01']);
 });
+
+test('기록 파일을 불러오면 없는 맛집만 더해진다', async ({ page }) => {
+  await openWith(page, [NOODLE]);
+  const file = { name: 'backup.json', mimeType: 'application/json',
+    buffer: Buffer.from(JSON.stringify([NOODLE, CAFE])) };
+  await page.locator('footer.backup input[type=file]').setInputFiles(file);
+
+  await expect(page.getByRole('status').filter({ hasText: '1곳을 가져왔어요.' })).toBeVisible();
+  expect((await saved(page)).map(p => p.id)).toEqual([NOODLE.id, CAFE.id]);
+});
