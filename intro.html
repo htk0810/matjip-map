@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>포크스팟 — 내가 가본 맛집을 지도에</title>
+  <meta name="description" content="가본 맛집·카페·디저트 가게를 지도에 저장하고, 주변 맛집을 추천받는 앱 포크스팟." />
+  <link rel="icon" href="./icons/icon.svg" type="image/svg+xml" />
+  <style>
+    :root {
+      --bg: #faf8f5;
+      --text: #1e1b18;
+      --muted: #5c554f;
+      --primary: #c93a2c;
+      --primary-dark: #a82e22;
+      --card: #ffffff;
+      --line: #ebe5dd;
+      --on-primary: #fff;
+      --primary-soft: #f7e3e0;
+      --radius: 16px;
+    }
+    * { box-sizing: border-box; }
+    html { -webkit-text-size-adjust: 100%; }
+    body {
+      margin: 0;
+      background: var(--bg);
+      color: var(--text);
+      font-family: "Pretendard", "Pretendard Variable", -apple-system, BlinkMacSystemFont,
+        "Apple SD Gothic Neo", "Noto Sans KR", "Malgun Gothic", system-ui, sans-serif;
+      line-height: 1.6;
+      word-break: keep-all;
+    }
+    .wrap { max-width: 1040px; margin: 0 auto; padding: 0 20px; }
+
+    .skip {
+      position: absolute; left: -9999px; top: 0;
+      background: var(--text); color: var(--bg); padding: 8px 14px; border-radius: 8px;
+    }
+    .skip:focus { left: 12px; top: 12px; }
+
+    header .wrap { display: flex; align-items: center; height: 72px; }
+    .brand {
+      display: inline-flex; align-items: center; gap: 10px;
+      color: var(--text); text-decoration: none; font-weight: 800; font-size: 1.2rem;
+    }
+    .brand img { width: 36px; height: 36px; border-radius: 10px; }
+
+    .hero { padding-block: 56px 64px; text-align: center; }
+    .hero h1 {
+      margin: 0 auto 16px; max-width: 18ch;
+      font-size: clamp(2rem, 6vw, 3.4rem); line-height: 1.25; letter-spacing: -0.02em;
+    }
+    .hero h1 em { font-style: normal; color: var(--primary); }
+    .hero p {
+      margin: 0 auto 32px; max-width: 34em;
+      color: var(--muted); font-size: clamp(1rem, 2.4vw, 1.15rem);
+    }
+    .cta {
+      display: inline-block; min-height: 48px;
+      padding: 14px 32px; border-radius: 999px;
+      background: var(--primary); color: var(--on-primary);
+      font-size: 1.1rem; font-weight: 700; text-decoration: none;
+      box-shadow: 0 6px 18px rgba(201, 58, 44, 0.25);
+      box-shadow: 0 6px 18px color-mix(in srgb, var(--primary) 25%, transparent);
+      transition: background-color .15s ease, transform .15s ease;
+    }
+    .cta:hover { background: var(--primary-dark); transform: translateY(-1px); }
+    .cta:active { transform: translateY(0); }
+
+    a:focus-visible {
+      outline: 3px solid var(--text);
+      outline-offset: 3px;
+      border-radius: 999px;
+    }
+    .brand:focus-visible { border-radius: 10px; }
+
+    .features { padding-block: 8px 72px; }
+    .features h2 {
+      position: absolute; width: 1px; height: 1px; overflow: hidden;
+      clip: rect(0 0 0 0); white-space: nowrap;
+    }
+    .grid {
+      list-style: none; margin: 0; padding: 0;
+      display: grid; gap: 16px; grid-template-columns: 1fr;
+    }
+    .card {
+      background: var(--card); border: 1px solid var(--line);
+      border-radius: var(--radius); padding: 24px;
+    }
+    .card .ico {
+      display: grid; place-items: center;
+      width: 44px; height: 44px; margin-bottom: 14px;
+      border-radius: 12px; background: var(--primary-soft); color: var(--primary);
+    }
+    .card h3 { margin: 0 0 6px; font-size: 1.15rem; }
+    .card p { margin: 0; color: var(--muted); }
+
+    footer { border-top: 1px solid var(--line); padding: 24px 0 32px; }
+    footer .wrap {
+      display: flex; flex-wrap: wrap; gap: 8px 16px;
+      justify-content: space-between; align-items: center; color: var(--muted); font-size: .9rem;
+    }
+    footer a { display: inline-block; padding: 12px 0; color: var(--text); }
+
+    @media (min-width: 720px) {
+      .hero { padding-block: 88px 96px; }
+      .grid { grid-template-columns: repeat(3, 1fr); gap: 20px; }
+    }
+    @media (prefers-reduced-motion: reduce) {
+      .cta { transition: none; }
+      .cta:hover { transform: none; }
+    }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#main">본문으로 건너뛰기</a>
+
+  <header>
+    <div class="wrap">
+      <a class="brand" href="./intro.html" aria-label="포크스팟 소개 페이지">
+        <img src="./icons/icon.svg" alt="" width="36" height="36" />
+        <span>포크스팟</span>
+      </a>
+    </div>
+  </header>
+
+  <main id="main">
+    <section class="hero wrap" aria-labelledby="hero-title">
+      <h1 id="hero-title">가본 맛집을 <em>내 지도</em>에 모아 두세요</h1>
+      <p>맛집, 카페, 디저트 가게까지. 가본 곳과 가고 싶은 곳을 지도에 저장하고, 지금 있는 곳 근처 가게를 가까운 순으로 찾아보세요.</p>
+      <a class="cta" href="./index.html">무료로 시작하기</a>
+    </section>
+
+    <section class="features wrap" aria-labelledby="features-title">
+      <h2 id="features-title">주요 기능</h2>
+      <ul class="grid">
+        <li class="card">
+          <div class="ico" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg>
+          </div>
+          <h3>가본 곳·가고 싶은 곳 저장</h3>
+          <p>가게를 검색해 가고 싶은 곳으로 담아 두고, 다녀온 뒤엔 가본 곳으로 바꿔 기록해요.</p>
+        </li>
+        <li class="card">
+          <div class="ico" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M15.5 8.5l-2 5-5 2 2-5z"/></svg>
+          </div>
+          <h3>주변 맛집 추천</h3>
+          <p>지금 위치에서 1km 안의 음식점과 카페를 가까운 순으로 보여 줘요.</p>
+        </li>
+        <li class="card">
+          <div class="ico" aria-hidden="true">
+            <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>
+          </div>
+          <h3>지도로 한눈에</h3>
+          <p>저장한 곳과 추천받은 곳을 지도 위에서 한 번에 살펴봐요.</p>
+        </li>
+      </ul>
+    </section>
+  </main>
+
+  <footer>
+    <div class="wrap">
+      <span>© 2026 포크스팟</span>
+      <a href="./index.html">앱 열기</a>
+    </div>
+  </footer>
+</body>
+</html>
