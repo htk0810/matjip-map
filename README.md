@@ -27,7 +27,7 @@
 | 지도·검색 | 카카오맵 JavaScript SDK (지도, 장소 검색, 길찾기 링크) |
 | 저장 | 브라우저 localStorage (맛집 기록), IndexedDB (사진) |
 | 동기화 (선택) | Supabase (로그인, 데이터베이스) |
-| 테스트·배포 | Node 기본 테스트 도구 (테스트 32개), GitHub Actions → GitHub Pages |
+| 테스트·배포 | 계산 테스트 32개 (Node 기본 테스트 도구), 화면 테스트 7개 (Playwright), GitHub Actions → GitHub Pages |
 
 ## 기술 결정 세 가지
 
@@ -39,7 +39,7 @@
 localStorage는 약 5MB라 휴대폰 사진 몇 장이면 가득 차요. 사진은 IndexedDB(브라우저 안의 더 큰 저장소로, 사진 같은 파일도 담을 수 있어요)에 따로 두고, 저장하기 전에 긴 변을 800px로 줄여서 휴대폰 원본보다 훨씬 작게 만들어요. 서버에 올리면 기기끼리 사진도 맞출 수 있지만, 저장 공간 설정과 비용이 늘어서 첫 버전에서는 기기에만 두기로 했어요. 화면에도 "이 기기에만 저장돼요"라고 알려요. → `src/lib/photos.js`
 
 **3. 테스트를 통과해야만 배포**
-main 브랜치에 올리면 GitHub Actions가 테스트 → 빌드 → GitHub Pages 배포를 차례로 해요. 테스트가 하나라도 실패하면 배포하지 않아요. 기록을 합치는 규칙처럼 틀리면 데이터가 사라지는 계산은 테스트로 먼저 확인해요. → `.github/workflows/deploy.yml`, `tests/`
+main 브랜치에 올리면 GitHub Actions가 테스트 → 빌드 → GitHub Pages 배포를 차례로 해요. 테스트가 하나라도 실패하면 배포하지 않아요. 기록을 합치는 규칙처럼 틀리면 데이터가 사라지는 계산은 계산 테스트로 확인해요. 수정, 삭제 후 되돌리기, "또 갔어요", 필터, 중복 합치기, 파일 불러오기는 실제 Chrome에서 버튼을 눌러 보는 화면 테스트로 확인해요. → `.github/workflows/deploy.yml`, `tests/`, `e2e/`
 
 ## 겪은 문제와 해결
 
@@ -70,6 +70,7 @@ cd matjip-map
 npm install     # 필요한 라이브러리 설치 (처음 한 번)
 npm run dev     # 개발 서버 실행 → 브라우저에서 http://localhost:5500 열기
 npm test        # 계산 함수 자동 테스트
+npm run test:e2e  # 화면 테스트 (설치된 Chrome으로 앱을 열어 버튼을 눌러 봄)
 npm run build   # 배포용 파일을 dist/ 폴더에 만들기
 ```
 
@@ -98,7 +99,7 @@ npm run build   # 배포용 파일을 dist/ 폴더에 만들기
 
 ## 한눈에 보는 구조
 
-화면은 왼쪽 패널(휴대폰에서는 아래 서랍)과 오른쪽 지도 두 부분이에요. 맛집 목록, 필터, 열린 폼 같은 상태는 모두 `App.jsx`가 들고 있어요. 각 화면 조각은 그 상태를 받아서 그리기만 해요.
+화면은 왼쪽 패널(휴대폰에서는 아래 서랍)과 오른쪽 지도 두 부분이에요. 맛집 목록, 필터, 열린 폼 같은 상태는 `App.jsx`가 들고 있어요. 백업, 공유, 삭제 후 되돌리기처럼 한 묶음으로 움직이는 동작은 `src/hooks/`의 훅(상태와 동작을 묶은 함수)으로 나눴어요. 각 화면 조각은 상태를 받아서 그리기만 해요.
 
 ```mermaid
 flowchart LR
@@ -106,13 +107,15 @@ flowchart LR
 
   subgraph app["포크스팟 (브라우저 안 React 앱)"]
     direction TB
-    appjsx["App.jsx<br/>상태 전부"]
+    appjsx["App.jsx<br/>화면 상태"]
+    hooks["hooks/<br/>백업 · 공유 · 되돌리기"]
     panel["왼쪽 패널<br/>가게 찾기 · 내 맛집"]
     map["MapView<br/>카카오 지도 · 핀"]
     lib["usePlaceLibrary<br/>저장 · 동기화"]
     appjsx --> panel
     appjsx --> map
     appjsx --> lib
+    appjsx --> hooks
   end
 
   kakao[("카카오맵 SDK<br/>지도 · 장소 검색")]
@@ -202,7 +205,7 @@ sequenceDiagram
 
 ```mermaid
 flowchart LR
-  push(["git push main"]) --> ci["npm ci"] --> test["npm test"] --> build["npm run build<br/>Supabase 주소·키는<br/>GitHub 저장소 설정값에서"] --> pages(["GitHub Pages<br/>htk0810.github.io/matjip-map"])
+  push(["git push main"]) --> ci["npm ci"] --> test["npm test<br/>npm run test:e2e"] --> build["npm run build<br/>Supabase 주소·키는<br/>GitHub 저장소 설정값에서"] --> pages(["GitHub Pages<br/>htk0810.github.io/matjip-map"])
   test -. 실패하면 멈춤 .-> stop["배포 안 함"]
 
   classDef step fill:#fffdf9,stroke:#625c51,color:#28241d
@@ -225,11 +228,18 @@ flowchart LR
 │   └── icons/                 포크스팟 로고 (icon.svg, 192·512 PNG, 아이폰용 180 PNG)
 ├── src/
 │   ├── main.jsx               시작점. 글꼴·스타일을 불러오고 <App/>을 그림
-│   ├── App.jsx                앱 전체 상태와 동작(저장·삭제·검색·공유·백업). 패널과 지도를 배치
+│   ├── App.jsx                화면 상태(목록·필터·폼)와 저장·수정 동작. 패널과 지도를 배치
 │   ├── usePlaceLibrary.js     맛집 목록 읽기·쓰기, 로그인 시 Supabase 동기화
 │   ├── styles.css             색·간격 변수, 버튼·카드·지도 위 버튼, 휴대폰 서랍 화면
+│   ├── hooks/                 한 묶음으로 움직이는 상태와 동작
+│   │   ├── useBackup.js       파일로 저장·불러오기, 백업 알림
+│   │   ├── useSharedLink.js   공유 링크 보내기·받기
+│   │   └── useUndoDelete.js   삭제와 되돌리기, 지운 가게 사진 정리
 │   ├── components/            화면 조각 (상태는 App에서 받기만 함)
 │   │   ├── MapView.jsx        카카오 지도, 맛집 핀, "여기에 맛집 추가" 말풍선
+│   │   ├── MapControls.jsx    지도 위 버튼 (내 위치, 지도 범위, 핀 옮기기 안내)
+│   │   ├── PanelParts.jsx     앱 이름·숫자, 시작 안내, 오늘의 후보
+│   │   ├── SavedPlaces.jsx    필터·모음 칸, 목록 머리(개수·정렬)
 │   │   ├── SavedSearch.jsx    "가게 찾기 / 내 맛집" 탭
 │   │   ├── SearchBox.jsx      카카오 장소 검색과 결과 목록(저장·저장됨 표시)
 │   │   ├── NearbyRecommendations.jsx  내 위치 반경 1km 음식점·카페 추천
@@ -248,15 +258,18 @@ flowchart LR
 │       ├── share.js           공유 링크 만들기·읽기 (# 뒤에 압축해서 담음)
 │       ├── stats.js           통계 계산
 │       ├── placeSync.js       두 기기 기록 합치기 규칙
+│       ├── photos.js          맛집 사진 저장 (IndexedDB, 긴 변 800px로 줄임)
 │       └── supabase.js        Supabase 연결 (주소·키가 없으면 동기화 끔)
 ├── tests/                     node --test 자동 테스트 32개
 │   ├── core.test.js           places·share·stats
 │   ├── nearby.test.js         주변 추천
 │   └── sync.test.js           동기화 합치기
+├── e2e/places.spec.js         Playwright 화면 테스트 7개
+├── playwright.config.js       화면 테스트 설정 (설치된 Chrome 사용, 개발 서버 자동 실행)
 ├── supabase/
 │   ├── README.md              동기화 설정 방법
 │   └── migrations/            Supabase에 기록을 담을 표(place_libraries)를 만드는 SQL
-└── .github/workflows/deploy.yml   테스트 → 빌드 → GitHub Pages 배포
+└── .github/workflows/deploy.yml   계산 테스트 → 화면 테스트 → 빌드 → GitHub Pages 배포
 ```
 
 `node_modules/`(설치한 라이브러리)와 `dist/`(빌드 결과)는 명령을 실행하면 다시 생기는 폴더라 git에 올리지 않아요. 올리지 않을 목록은 `.gitignore`에 적혀 있어요.
@@ -266,7 +279,8 @@ flowchart LR
 | 바꾸고 싶은 것 | 볼 파일 |
 |---|---|
 | 색, 간격, 버튼 모양 | `src/styles.css` 맨 위 `:root` 변수 |
-| 저장·삭제·공유 같은 동작 | `src/App.jsx` (`savePlace`, `deletePlace`, `shareList` 등) |
+| 저장·수정·합치기 | `src/App.jsx` (`savePlace`, `mergePlace`) |
+| 삭제·되돌리기, 공유, 백업 | `src/hooks/` (`useUndoDelete`, `useSharedLink`, `useBackup`) |
 | 지도 핀, 지도 위 말풍선 | `src/components/MapView.jsx` |
 | 목록 카드 모양 | `src/components/PlaceList.jsx` |
 | 거리·중복·분류 계산 | `src/lib/places.js` (고친 뒤 `npm test`) |
