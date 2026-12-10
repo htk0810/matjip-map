@@ -2,7 +2,9 @@ node_modules/
 dist/
 .DS_Store
 .taste-skill/
-.env.local
-.env.*.local
+# 비밀값 파일은 올리지 않는다 (.env.example 같은 예시 파일만 허용)
+.env
+.env.*
+!.env.example
 test-results/
 playwright-report/
