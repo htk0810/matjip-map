@@ -1,6 +1,13 @@
 import { useState } from 'react';
 import { supabase } from '../lib/supabase.js';
 
+// 만료됐거나 이미 쓴 링크로 들어오면 주소 뒤에 #error=… 가 붙는다. 안내를 띄우고 주소는 지운다.
+const linkError = (() => {
+  if (typeof location === 'undefined' || !/^#(.*&)?error(_description|_code)?=/.test(location.hash)) return '';
+  history.replaceState(history.state, '', location.pathname + location.search);
+  return '로그인 링크가 만료됐거나 이미 사용됐어요. 링크를 다시 받아 주세요.';
+})();
+
 const STATUS = {
   pending: '동기화 대기 중',
   syncing: '동기화 중…',
@@ -12,9 +19,8 @@ const STATUS = {
 export default function SyncControls({ account, ready, status, syncNow, deviceCount, copyDevicePlaces }) {
   const [email, setEmail] = useState('');
   const [sentTo, setSentTo] = useState('');
-  const [code, setCode] = useState('');
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useState(linkError);
 
   async function authenticate(event) {
     event.preventDefault();
@@ -22,19 +28,16 @@ export default function SyncControls({ account, ready, status, syncNow, deviceCo
     setBusy(true);
     setMessage('');
     try {
-      if (sentTo) {
-        const { error } = await supabase.auth.verifyOtp({ email: sentTo, token: code.trim(), type: 'email' });
-        if (error) throw error;
-        setSentTo('');
-        setCode('');
-      } else {
-        const address = email.trim();
-        const { error } = await supabase.auth.signInWithOtp({ email: address });
-        if (error) throw error;
-        setSentTo(address);
-      }
+      const address = email.trim();
+      // 링크를 누르면 지금 보고 있는 이 주소(로컬이면 localhost, 배포면 github.io)로 돌아온다
+      const { error } = await supabase.auth.signInWithOtp({
+        email: address,
+        options: { emailRedirectTo: location.origin + location.pathname }
+      });
+      if (error) throw error;
+      setSentTo(address);
     } catch {
-      setMessage(sentTo ? '코드가 맞는지 확인하거나 새 코드를 요청해 주세요.' : '코드를 보내지 못했어요. 잠시 후 다시 시도해 주세요.');
+      setMessage('메일을 보내지 못했어요. 잠시 후 다시 시도해 주세요.');
     } finally {
       setBusy(false);
     }
@@ -75,28 +78,23 @@ export default function SyncControls({ account, ready, status, syncNow, deviceCo
           )}
         </>
       )}
-      {ready && !account && (
-        <form className="form-row" onSubmit={authenticate}>
-          {sentTo ? (
-            <>
-              <label htmlFor="sync-code">{sentTo}로 보낸 인증 코드</label>
-              <input id="sync-code" className="field" value={code} onChange={e => setCode(e.target.value)}
-                required disabled={busy} inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6,10}" />
-            </>
-          ) : (
-            <>
-              <label htmlFor="sync-email">다른 기기에서 사용할 이메일</label>
-              <input id="sync-email" className="field" type="email" value={email}
-                onChange={e => setEmail(e.target.value)} required disabled={busy} autoComplete="email" />
-            </>
-          )}
+      {ready && !account && (sentTo ? (
+        <>
+          <p role="status">{sentTo}로 로그인 링크를 보냈어요. 메일에서 링크를 누르면 로그인돼요.</p>
           <div className="btn-row">
-            <button type="submit" className="btn btn--primary" disabled={busy}>{sentTo ? '로그인' : '인증 코드 받기'}</button>
-            {sentTo && <button type="button" className="btn btn--secondary" disabled={busy}
-              onClick={() => { setSentTo(''); setCode(''); setMessage(''); }}>이메일 다시 입력</button>}
+            <button type="button" className="btn btn--secondary" onClick={() => setSentTo('')}>이메일 다시 입력</button>
+          </div>
+        </>
+      ) : (
+        <form className="form-row" onSubmit={authenticate}>
+          <label htmlFor="sync-email">다른 기기에서 사용할 이메일</label>
+          <input id="sync-email" className="field" type="email" value={email}
+            onChange={e => setEmail(e.target.value)} required disabled={busy} autoComplete="email" />
+          <div className="btn-row">
+            <button type="submit" className="btn btn--primary" disabled={busy}>로그인 링크 받기</button>
           </div>
         </form>
-      )}
+      ))}
       {message && <p role="alert">{message}</p>}
     </details>
   );

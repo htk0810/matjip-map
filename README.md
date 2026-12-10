@@ -251,7 +251,7 @@ flowchart LR
 │   │   ├── StatsDialog.jsx    나의 맛집 통계
 │   │   ├── LibraryDialog.jsx  위 창들이 같이 쓰는 대화상자 틀
 │   │   ├── Notices.jsx        친구가 보낸 맛집 알림, 백업 알림
-│   │   └── SyncControls.jsx   이메일 인증 코드 로그인과 동기화 상태
+│   │   └── SyncControls.jsx   이메일 로그인 링크와 동기화 상태
 │   └── lib/                   화면과 상관없는 계산 (자동 테스트 대상)
 │       ├── places.js          거리 계산, 필터, 방문 기록, 중복 찾기, 음식 종류 분류
 │       ├── nearby.js          현재 위치 얻기, 주변 음식점·카페 찾기 (카카오 분류 코드 FD6·CE7)

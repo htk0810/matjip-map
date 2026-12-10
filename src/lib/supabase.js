@@ -4,7 +4,8 @@ const url = import.meta.env.VITE_SUPABASE_URL;
 const key = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
 
 export const supabase = url && key ? createClient(url, key, {
-  auth: { detectSessionInUrl: false }
+  // 메일의 로그인 링크를 누르면 주소 뒤 #access_token=… 으로 돌아온다. 그걸 읽어 로그인한다.
+  auth: { detectSessionInUrl: true, flowType: 'implicit' }
 }) : null;
 
 const table = () => supabase.from('place_libraries');
