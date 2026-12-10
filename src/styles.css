@@ -13,6 +13,10 @@
   --want: #2f6db5;
   --nearby: #246456;
   --nearby-surface: #e9f0e8;
+  --visited-ink: #9c2a1f;   /* 연한 빨강 바탕 위 글자 */
+  --want-ink: #23548c;      /* 연한 파랑 바탕 위 글자 */
+  --ok-surface: #e3f0e7; --ok-ink: #1f6b40;  /* "저장됨" 같은 초록 표시 */
+  color-scheme: light;
   --font: "Pretendard Variable", Pretendard, -apple-system, "Apple SD Gothic Neo", system-ui, sans-serif;
 
   --s-1: 4px; --s-2: 8px; --s-3: 12px; --s-4: 16px; --s-5: 24px; --s-6: 32px;
@@ -21,6 +25,27 @@
 
   --m-in: 150ms; --m-out: 120ms; --m-press: 90ms;
   --ease: cubic-bezier(.2, .8, .2, 1);
+}
+
+/* 어두운 화면: 휴대폰·컴퓨터가 다크 모드면 자동으로 바뀐다. 색 이름(변수)만 바꾸고 나머지 규칙은 그대로 쓴다 */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #1a1816;
+    --surface: #2a2622;
+    --card: #23201d;
+    --ink: #f1ece4;
+    --muted: #b3aa9d;
+    --line: rgba(241, 236, 228, 0.13);
+    --line-strong: rgba(241, 236, 228, 0.28);
+    --action: #e8705e;        /* 어두운 바탕에서도 글자로 읽히게 밝힌 빨강 */
+    --action-ink: #1a1816;    /* 그 빨강 버튼 위 글자는 어둡게 */
+    --visited-ink: #f4a99d;
+    --want-ink: #a7c6f2;
+    --ok-surface: #1f3a2a; --ok-ink: #95d8ad;
+    --nearby: #8fd0bd;
+    --nearby-surface: #1d302a;
+    color-scheme: dark;
+  }
 }
 
 * { box-sizing: border-box; }
@@ -50,7 +75,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .panel__filters { display: flex; flex-direction: column; gap: var(--s-3); }
 .panel__filters .panel__map-area { display: none; }
 .map-wrap { flex: 1; position: relative; min-width: 0; overflow: hidden; border: 1px solid var(--line); border-radius: var(--r-lg); }
-.map { position: absolute; inset: 0; z-index: 0; background: #e8e4dd; font-family: var(--font); }
+.map { position: absolute; inset: 0; z-index: 0; background: var(--surface); font-family: var(--font); }
 
 /* ───── 머리 ───── */
 .brand { display: flex; align-items: center; gap: var(--s-3); padding-bottom: var(--s-3); border-bottom: 1px solid var(--line); }
@@ -248,7 +273,7 @@ summary.search-group__title { cursor: pointer; padding: var(--s-2) 0; }
 .stars-input__item { position: relative; cursor: pointer; }
 .stars-input__item span[aria-hidden] { display: grid; place-items: center; width: 44px; height: 44px; font-size: 28px; color: var(--line-strong); }
 .stars-input__item span.on { color: #b7791f; }
-.warning { background: color-mix(in oklab, var(--action), white 90%); color: #8f2419; border-radius: var(--r-sm); padding: var(--s-3) var(--s-4); font-size: 15px; }
+.warning { background: color-mix(in oklab, var(--action), var(--card) 90%); color: var(--visited-ink); border-radius: var(--r-sm); padding: var(--s-3) var(--s-4); font-size: 15px; }
 .position-search { margin: 0 var(--s-5) var(--s-5); }
 
 .library-dialog {
@@ -446,7 +471,7 @@ button.pin:hover { transform: scale(1.08); transition-duration: var(--m-in); }
 .result__meta { font-size: 13px; color: var(--muted); }
 .result__addr { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .search-result__save { flex: none; min-height: 36px; border-radius: var(--r-sm); }
-.search-result__save--add { color: var(--action); border-color: color-mix(in oklab, var(--action), white 55%); font-weight: 600; }
+.search-result__save--add { color: var(--action); border-color: color-mix(in oklab, var(--action), var(--card) 55%); font-weight: 600; }
 @media (hover: hover) and (pointer: fine) {
   .search-result__save--add:not(:disabled):hover { background: var(--action); border-color: var(--action); color: var(--action-ink); }
 }
@@ -456,9 +481,9 @@ button.pin:hover { transform: scale(1.08); transition-duration: var(--m-in); }
   flex: none; display: inline-flex; align-items: center; height: 22px; padding: 0 8px; border-radius: 999px;
   font-size: 12px; font-weight: 600; line-height: 1;
 }
-.badge--visited { background: color-mix(in oklab, var(--visited), white 86%); color: #9c2a1f; }
-.badge--want { background: color-mix(in oklab, var(--want), white 86%); color: #23548c; }
-.badge--saved { background: #e3f0e7; color: #1f6b40; }
+.badge--visited { background: color-mix(in oklab, var(--visited), var(--card) 86%); color: var(--visited-ink); }
+.badge--want { background: color-mix(in oklab, var(--want), var(--card) 86%); color: var(--want-ink); }
+.badge--saved { background: var(--ok-surface); color: var(--ok-ink); }
 
 /* ───── 내 맛집 카드 ───── */
 .place { position: relative; }
@@ -490,9 +515,9 @@ button.pin:hover { transform: scale(1.08); transition-duration: var(--m-in); }
   .bar-btn:hover { background: var(--surface); transition-duration: var(--m-in); }
 }
 .bar-btn:active { transform: translateY(1px) scale(.985); transition-duration: var(--m-press); }
-.bar-btn--accent { background: color-mix(in oklab, var(--visited), white 88%); color: #9c2a1f; font-weight: 600; }
+.bar-btn--accent { background: color-mix(in oklab, var(--visited), var(--card) 88%); color: var(--visited-ink); font-weight: 600; }
 @media (hover: hover) and (pointer: fine) {
-  .bar-btn--accent:hover { background: color-mix(in oklab, var(--visited), white 78%); }
+  .bar-btn--accent:hover { background: color-mix(in oklab, var(--visited), var(--card) 78%); }
 }
 .bar-btn--done { color: var(--muted); cursor: default; font-size: 13px; }
 .bar-btn--done:active { transform: none; }
