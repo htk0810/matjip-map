@@ -7,7 +7,7 @@ export const TAGS = ['한식', '중식', '일식', '양식', '분식', '카페',
 export const TAG_ICONS = { 한식: '🍚', 중식: '🥟', 일식: '🍣', 양식: '🍝', 분식: '🍢', 카페: '☕', 술집: '🍺', 기타: '🍴' };
 export const NO_TAG_ICON = '🍽️';   // 📍는 빨간 바탕에 묻혀서 잘 안 보였다
 
-// 두 좌표 사이 거리(미터). Leaflet의 map.distance와 같은 공식(하버사인)
+// 두 좌표 사이 거리(미터). 하버사인 공식
 export function distance(a, b) {
   const R = 6371000, rad = d => d * Math.PI / 180;
   const dLat = rad(b[0] - a[0]), dLng = rad(b[1] - a[1]);

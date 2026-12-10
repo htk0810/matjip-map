@@ -1,6 +1,5 @@
 // 앱 전체: 상태(맛집 목록·필터·내 위치·폼)를 들고, 왼쪽(휴대폰은 아래 서랍) 패널과 지도를 그린다
 import { useCallback, useEffect, useRef, useState } from 'react';
-import L from 'leaflet';
 import {
   ALL_FILTERS, matches, matchesSavedSearch, sortPlaces, pickUnvisited, distanceTo, formatDistance,
   withVisit, tagFromCategory, cleanImported, mergePlaces, findDuplicate, changeVisit, validVisitDate, today,
@@ -26,9 +25,6 @@ import usePlaceLibrary from './usePlaceLibrary.js';
 const DAY = 24 * 60 * 60 * 1000;
 const isPhone = () => matchMedia('(max-width: 700px)').matches;
 const readNumber = key => Number(localStorage.getItem(key)) || 0;
-const mapBottomPadding = (fallback = 0) => isPhone()
-  ? (parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--peek')) || fallback) + 16
-  : fallback;
 
 export default function App() {
   const library = usePlaceLibrary();
@@ -57,7 +53,6 @@ export default function App() {
   const [snoozeUntil, setSnoozeUntil] = useState(() => readNumber('backupSnoozeUntil'));
   const [map, setMap] = useState(null);
   const [mapBounds, setMapBounds] = useState(null);
-  const markerRefs = useRef({});                      // 맛집 id → 지도 핀 (말풍선을 열 때 씀)
   const importInput = useRef(null);
   const panelBody = useRef(null);
   const panel = useRef(null);
@@ -107,16 +102,14 @@ export default function App() {
     if (!map || !places.length || (framedLibrary.current?.map === map && framedLibrary.current.owner === owner)) return;
     framedLibrary.current = { map, owner };
     if (nearbyMap || shared || location.hash.startsWith('#share=')) return;
-    map.fitBounds(L.latLngBounds(places.map(p => [p.lat, p.lng])),
-      { maxZoom: 15, padding: [48, 48], paddingBottomRight: [0, mapBottomPadding()] });
+    map.fitPositions(places.map(p => [p.lat, p.lng]), { minLevel: 5 });
   }, [map, owner, places, shared, nearbyMap]);
 
   const mapAreaOnly = !!mapBounds;
   useEffect(() => {
     if (!map || !mapAreaOnly) return;
     function refreshBounds() { setMapBounds(current => current && map.getBounds()); }
-    map.on('moveend', refreshBounds);
-    return () => map.off('moveend', refreshBounds);
+    return map.onIdle(refreshBounds);
   }, [map, mapAreaOnly]);
 
   // 고른 음식 종류의 맛집이 다 지워졌으면 그 필터는 "모든 종류"로 본다
@@ -140,17 +133,18 @@ export default function App() {
   // 지도에서 가게로 이동하고 말풍선을 연다. 휴대폰이면 서랍을 접어 지도가 보이게 한다
   const focusPlace = useCallback((p, openPopup = true) => {
     setSheetOpen(false);
-    const marker = markerRefs.current[p.id];
-    map?.flyTo(openPopup && marker ? marker.getLatLng() : [p.lat, p.lng], 16);
-    if (openPopup) marker?.openPopup();
-  }, [map]);
+    setAddSpot(null);
+    const result = openPopup && nearbyMap?.results.find(item => String(item.id) === String(p.kakaoId));
+    map?.moveTo(result ? [Number(result.y), Number(result.x)] : [p.lat, p.lng], 4);
+    if (openPopup) map?.openPlace(p.id);
+  }, [map, nearbyMap]);
 
   useEffect(() => {
     if (!savedTarget) return;
     const place = shown.find(p => p.id === savedTarget.id);
     if (!place) return;
     if (savedTarget.view === 'map') {
-      if (!map || !markerRefs.current[place.id]) return;
+      if (!map) return;
       focusPlace(place);
     } else {
       const card = document.getElementById(`saved-place-${place.id}`);
@@ -186,7 +180,7 @@ export default function App() {
     const latlng = [Number(result.y), Number(result.x)];
     if (!latlng.every(Number.isFinite)) return;
     setForm(current => current && ({ ...current, latlng, preset: { ...current.preset, kakaoId: result.id } }));
-    map?.flyTo(latlng, 17);
+    map?.moveTo(latlng, 3);
   }
   function savePlace(data) {
     let saved;
@@ -288,7 +282,7 @@ export default function App() {
   }
   function pickSearchResult(r) {
     const latlng = [Number(r.y), Number(r.x)];
-    map?.flyTo(latlng, 17);
+    map?.moveTo(latlng, 3);
     openForm(latlng, null, { name: r.place_name, kakaoId: r.id, tag: tagFromCategory(r.category_name) });
   }
 
@@ -315,7 +309,7 @@ export default function App() {
       return duplicate ? current : [...current, saved];
     });
     if (duplicate) {
-      map?.flyTo([saved.lat, saved.lng], 17);
+      map?.moveTo([saved.lat, saved.lng], 3);
       return openForm([saved.lat, saved.lng], null, {
         name: saved.name, kakaoId: saved.kakaoId, tag: saved.tag, status: 'want'
       });
@@ -340,8 +334,7 @@ export default function App() {
   }
   function applyNear(meters, here = myPos) {
     setFilters(f => ({ ...f, near: meters }));
-    // 휴대폰 화면에서는 아래 서랍(접힌 높이)에 원이 가리지 않게 여유를 둔다
-    if (meters && here) map?.fitBounds(L.latLng(here).toBounds(meters * 2), { paddingBottomRight: [0, mapBottomPadding()] });
+    if (meters && here) map?.fitRadius(here, meters);
   }
   function onNear(meters) {
     if (meters && !myPos) locateMe(here => applyNear(meters, here));
@@ -391,18 +384,18 @@ export default function App() {
   function showPicksOnMap() {
     map?.closePopup();
     setSheetOpen(false);
-    map?.fitBounds(L.latLngBounds(picks.map(p => [p.lat, p.lng])), {
-      maxZoom: 16, padding: [40, 40], paddingBottomRight: [40, mapBottomPadding(40)]
-    });
+    setAddSpot(null);
+    map?.fitPositions(picks.map(p => [p.lat, p.lng]), { minLevel: 4 });
   }
 
   function showNearbyOnMap(results, source) {
     if (!map || !results.length) return;
     map.closePopup();
+    setAddSpot(null);
     setNearbyMap({ results, source });
     setSheetOpen(false);
-    map.fitBounds(L.latLngBounds(results.map(result => [Number(result.y), Number(result.x)])), {
-      maxZoom: results.length > 1 ? 18 : 16, paddingTopLeft: [40, 136], paddingBottomRight: [40, mapBottomPadding(40) + 8]
+    map.fitPositions(results.map(result => [Number(result.y), Number(result.x)]), {
+      minLevel: results.length > 1 ? 2 : 4, top: isPhone() ? 96 : 136
     });
   }
 
@@ -443,7 +436,7 @@ export default function App() {
       if (list.length === 0) return;
       setShared(list);
       setSheetOpen(true);
-      map.fitBounds(L.latLngBounds(list.map(s => [s.lat, s.lng])), { maxZoom: 16, padding: [40, 40] });
+      map.fitPositions(list.map(s => [s.lat, s.lng]), { minLevel: 4 });
     }
     handleSharedLink();
     window.addEventListener('hashchange', handleSharedLink);   // 페이지가 열린 채로 다른 공유 링크를 열어도 받게
@@ -630,10 +623,7 @@ export default function App() {
               <NearbyRecommendations key={owner ?? 'local'} places={places} onOpen={() => setSheetOpen(true)} onPosition={setMyPos}
                 onPick={pickSearchResult} onQuickSave={quickSave} onOpenSaved={openSavedResult}
                 onShowMap={showNearbyOnMap} onClearMap={() => setNearbyMap(null)}
-                getMapCenter={() => {
-                  const center = map?.getCenter();
-                  return center && [center.lat, center.lng];
-                }} />
+                getMapCenter={() => map?.getCenter()} />
 
               {places.length > 0 && <div className="wishlist-tool">
                 <div>
@@ -678,7 +668,7 @@ export default function App() {
             )}
 
             <div className="tools__grid" role="group" aria-label="지도와 목록 도구">
-              <button type="button" className="btn btn--secondary" onClick={() => locateMe(here => { setSheetOpen(false); map?.flyTo(here, 16); })}>내 위치</button>
+              <button type="button" className="btn btn--secondary" onClick={() => locateMe(here => { setSheetOpen(false); map?.moveTo(here, 4); })}>내 위치</button>
               {places.length > 0 && (
                 <button type="button" className="btn btn--secondary" onClick={() => setStatsOpen(true)}>통계</button>
               )}
@@ -704,7 +694,7 @@ export default function App() {
       </aside>
 
       <main className="map-wrap" aria-label="맛집 지도">
-        <MapView setMap={setMap} places={shown} pickIds={visiblePickIds} markerRefs={markerRefs} myPos={myPos} near={filters.near}
+        <MapView setMap={setMap} places={shown} pickIds={visiblePickIds} myPos={myPos} near={filters.near}
           draft={form?.latlng} addSpot={addSpot} onAddHere={latlng => openForm(latlng)}
           onCancelAdd={() => setAddSpot(null)} shared={shared} nearby={nearbyMarkers} onMapClick={onMapClick} onNearbySave={quickSave}
           onEdit={p => openForm([p.lat, p.lng], p)} />
@@ -716,7 +706,7 @@ export default function App() {
               <div className="btn-row">
                 <button type="button" className="btn btn--primary" onClick={() => {
                   const center = map?.getCenter();
-                  if (center) finishMovingPin([center.lat, center.lng]);
+                  if (center) finishMovingPin(center);
                 }}>지도 중심에 놓기</button>
                 <button type="button" className="btn btn--secondary" onClick={() => finishMovingPin()}>취소</button>
               </div>
