@@ -471,6 +471,7 @@ button.pin:hover { transform: scale(1.08); transition-duration: var(--m-in); }
 .result__meta { font-size: 13px; color: var(--muted); }
 .result__addr { font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .search-result__save { flex: none; min-height: 36px; border-radius: var(--r-sm); }
+.result__map-link { color: var(--action); font-size: 13px; font-weight: 600; }
 .search-result__save--add { color: var(--action); border-color: color-mix(in oklab, var(--action), var(--card) 55%); font-weight: 600; }
 @media (hover: hover) and (pointer: fine) {
   .search-result__save--add:not(:disabled):hover { background: var(--action); border-color: var(--action); color: var(--action-ink); }

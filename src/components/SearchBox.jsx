@@ -31,11 +31,12 @@ export function SearchResults({ results, places, onPick, onQuickSave, onOpenSave
                   {[lastCategory(result.category_name), result.distanceMeters != null && formatDistance(result.distanceMeters)].filter(Boolean).join(' · ')}
                 </span>
                 <span className="result__addr">{result.road_address_name || result.address_name}</span>
+                {saved && <span className="result__map-link">지도에서 보기</span>}
               </span>
             </button>
             {saved ? (
               <button type="button" className="tool search-result__save" onClick={() => onOpenSaved(saved, 'list')}
-                aria-label={`${result.place_name} 내 맛집에서 보기`}>보기</button>
+                aria-label={`${result.place_name} 내 맛집에서 보기`}>목록에서 보기</button>
             ) : onQuickSave && (
               <button type="button" className="tool search-result__save search-result__save--add" onClick={() => onQuickSave(result)}
                 aria-label={`${result.place_name} ${match ? '중복 확인' : '가고 싶은 곳에 저장'}`}>

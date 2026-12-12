@@ -2,8 +2,16 @@
 
 가본 맛집과 가고 싶은 맛집을 지도 한 장에 모아 두는 웹 앱이에요. 밥집, 카페, 디저트 가게를 모두 담을 수 있어요.
 
-**바로 써 보기 → https://htk0810.github.io/matjip-map/**
+**[바로 써 보기](https://htk0810.github.io/matjip-map/) · [소개 페이지](https://htk0810.github.io/matjip-map/intro.html)**
 회원가입 없이 바로 쓸 수 있고, 휴대폰 홈 화면에 앱처럼 설치할 수도 있어요.
+
+## 30초 데모
+
+빈 지도에서 예시로 성수 카페를 찾아 가고 싶은 곳에 저장하고, 지도에서 핀 상세를 열어요.
+
+![포크스팟 검색, 저장, 지도 핀 상세 열기 순서](docs/images/first-save-demo.gif)
+
+[두 기기가 같은 맛집을 고칠 때의 충돌 재현](docs/sync-case.md) · [첫 사용자 흐름 점검과 테스트 기록표](docs/first-use-test.md)
 
 | 컴퓨터 | 휴대폰 (밝은 화면 · 어두운 화면) |
 |---|---|
@@ -27,7 +35,7 @@
 | 지도·검색 | 카카오맵 JavaScript SDK (지도, 장소 검색, 길찾기 링크) |
 | 저장 | 브라우저 localStorage (맛집 기록), IndexedDB (사진) |
 | 동기화 (선택) | Supabase (로그인, 데이터베이스) |
-| 테스트·배포 | 계산 테스트 32개 (Node 기본 테스트 도구), 화면 테스트 7개 (Playwright), GitHub Actions → GitHub Pages |
+| 테스트·배포 | 계산 테스트 33개 (Node 기본 테스트 도구), 화면 테스트 7개 (Playwright), GitHub Actions → GitHub Pages |
 
 ## 기술 결정 세 가지
 
@@ -55,6 +63,8 @@ main 브랜치에 올리면 GitHub Actions가 테스트 → 빌드 → GitHub Pa
 ## 만든 방식
 
 Claude Code(AI 코딩 도구)와 함께 만들었어요. 어떤 기능을 넣을지, 이름과 로고, 사진을 어디에 저장할지 같은 선택은 제가 했어요. 코드 작성, 테스트, 문제 찾기는 Claude Code와 같이 했어요.
+
+포트폴리오를 다듬으면서 저는 첫 저장 흐름, 동기화 충돌, 첫 사용 테스트를 보여주기로 했어요. Codex와 함께 실제 화면을 캡처하고, 자동화 브라우저에서 저장 후 지도와 목록으로 가는 동선을 점검했어요. 동기화 충돌은 테스트에서 두 기기의 저장 순서를 고정해 재현했어요.
 
 ---
 

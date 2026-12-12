@@ -52,6 +52,39 @@ test('a concurrent write is fetched and combined on retry, with no repeat write 
   assert.equal(writes, 2);
 });
 
+test('두 기기의 같은 맛집 수정이 충돌해도 양쪽 메모와 방문 기록을 보존한다', async () => {
+  const original = { id: 'demo', name: '예시 식당', memo: '처음 저장', visits: ['2026-12-01'] };
+  const base = [original];
+  const phone = [{ ...original, memo: '휴대폰: 국수가 맛있었어요.', visits: ['2026-12-01', '2026-12-03'] }];
+  const laptop = [{ ...original, memo: '노트북: 조용한 좌석이 있어요.', visits: ['2026-12-01', '2026-12-05'] }];
+  let row = { revision: 1, places: base };
+  const attemptedRevisions = [];
+  const remote = {
+    read: async () => row,
+    write: async (_owner, revision, places) => {
+      attemptedRevisions.push(revision);
+      if (attemptedRevisions.length === 1) row = { revision: 2, places: laptop };
+      if (row.revision !== revision) return false;
+      row = { revision: revision + 1, places };
+      return true;
+    }
+  };
+
+  const result = await syncPlaces(remote, 'demo-account', base, phone);
+  assert.deepEqual(attemptedRevisions, [1, 2]);
+  assert.deepEqual(row, {
+    revision: 3,
+    places: [{
+      ...original,
+      memo: '노트북: 조용한 좌석이 있어요.\n\n휴대폰: 국수가 맛있었어요.',
+      visits: ['2026-12-01', '2026-12-03', '2026-12-05']
+    }]
+  });
+  assert.deepEqual(result, row.places);
+  assert.deepEqual(await syncPlaces(remote, 'demo-account', laptop, laptop), result);
+  assert.deepEqual(attemptedRevisions, [1, 2]);
+});
+
 test('sync merges notes from different visit dates and drops notes for deleted visits', () => {
   const base = { id: 9, visits: ['2024-01-01', '2024-01-02'], visitNotes: { '2024-01-01': '국수' } };
   const local = { ...base, visits: ['2024-01-02', '2024-01-03'], visitNotes: { '2024-01-03': '만두' } };
