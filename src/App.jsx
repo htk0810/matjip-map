@@ -3,8 +3,7 @@ import { setPhoto, deletePhoto, movePhoto } from './lib/photos.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ALL_FILTERS, matches, matchesSavedSearch, pickUnvisited,
-  withVisit, tagFromCategory, mergePlaces, findDuplicate, changeVisit, validVisitDate, today,
-  changeCollectionMembers, renameCollection, josa
+  tagFromCategory, mergePlaces, findDuplicate, josa
 } from './lib/places.js';
 import MapView from './components/MapView.jsx';
 import MapControls from './components/MapControls.jsx';
@@ -27,6 +26,7 @@ import usePlaceLibrary from './usePlaceLibrary.js';
 import useBackup from './hooks/useBackup.js';
 import useSharedLink from './hooks/useSharedLink.js';
 import useUndoDelete from './hooks/useUndoDelete.js';
+import usePlaceEdits from './hooks/usePlaceEdits.js';
 
 const isPhone = () => matchMedia('(max-width: 700px)').matches;
 
@@ -117,6 +117,8 @@ export default function App() {
   const { view, activeQuery, collections, collection, collectionPlaces, shown } = placeView({
     places, filters, myPos, searchScope, savedQuery, selectedCollection, sortOrder, mapBounds
   });
+  const { visitAgain, editVisit, editCollectionMembers, renamePlaceCollection } =
+    usePlaceEdits({ setPlaces, visitPlaceId, collection, setSelectedCollection });
   const picks = pickIds.map(id => shown.find(p => p.id === id && p.status === 'want')).filter(Boolean);
   const visiblePickIds = new Set(picks.map(p => p.id));
   const visitPlace = places.find(p => p.id === visitPlaceId);
@@ -230,42 +232,6 @@ export default function App() {
     revealSavedPlace(merged);
     setForm(null);
     setMessage(`“${merged.name}” 기록을 합쳤어요.`);
-  }
-  function visitAgain(p) {
-    setPlaces(ps => ps.map(x => (x.id === p.id ? withVisit(x) : x)));
-  }
-  function editVisit(previous, day, note) {
-    if (day && (!validVisitDate(day) || day > today())) return '방문 가능한 날짜를 선택해 주세요.';
-    let error = '맛집이 삭제됐어요.';
-    setPlaces(current => current.map(place => {
-      if (place.id !== visitPlaceId) return place;
-      const next = changeVisit(place, previous, day, note);
-      error = next ? '' : '이미 기록한 날짜이거나 방문 내역이 변경됐어요.';
-      return next || place;
-    }));
-    return error;
-  }
-
-  function editCollectionMembers(ids, name, add) {
-    let count = 0;
-    setPlaces(current => {
-      const changed = new Set(current.filter(place => ids.has(place.id)
-        && Boolean(place.collections?.includes(name)) !== add).map(place => place.id));
-      count = changed.size;
-      return count ? changeCollectionMembers(current, changed, name, add) : current;
-    });
-    return count;
-  }
-
-  function renamePlaceCollection(previous, next) {
-    let renamed = false;
-    setPlaces(current => {
-      if (current.some(place => place.collections?.includes(next))) return current;
-      renamed = true;
-      return renameCollection(current, previous, next);
-    });
-    if (renamed && collection === previous) setSelectedCollection(next);
-    return renamed;
   }
   function pickSearchResult(r) {
     const latlng = [Number(r.y), Number(r.x)];
