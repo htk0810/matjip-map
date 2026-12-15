@@ -16,9 +16,10 @@ import { SavedFilters, SavedList } from './components/SavedPlaces.jsx';
 import PlaceForm from './components/PlaceForm.jsx';
 import StatsDialog from './components/StatsDialog.jsx';
 import VisitDialog from './components/VisitDialog.jsx';
+import SharePlaceDialog from './components/SharePlaceDialog.jsx';
 import CollectionsDialog from './components/CollectionsDialog.jsx';
 import SyncControls from './components/SyncControls.jsx';
-import { SharedNotice, BackupNotice } from './components/Notices.jsx';
+import { SharedNotice, ShareErrorNotice, BackupNotice } from './components/Notices.jsx';
 import { reconcilePlaces } from './lib/placeSync.js';
 import { getCurrentLocation } from './lib/nearby.js';
 import usePlaceLibrary from './usePlaceLibrary.js';
@@ -46,13 +47,14 @@ export default function App() {
   const [sheetOpen, setSheetOpen] = useState(false);  // 휴대폰 아래 서랍이 펼쳐졌는지
   const [statsOpen, setStatsOpen] = useState(false);
   const [visitPlaceId, setVisitPlaceId] = useState(null);
+  const [sharePlace, setSharePlace] = useState(null);
   const [message, setMessage] = useState('');         // 버튼 아래 안내 한 줄
   const [pickIds, setPickIds] = useState([]);
   const [nearbyMap, setNearbyMap] = useState(null);
   const [map, setMap] = useState(null);
   const [mapBounds, setMapBounds] = useState(null);
-  const { shared, closeShared, shareList, addShared, addAllShared } =
-    useSharedLink({ map, places, setPlaces, setMessage, setSheetOpen });
+  const { shared, adding, closeShared, shareList, addShared, addAllShared, shareError, dismissShareError } =
+    useSharedLink({ map, owner, setPlaces, setMessage, setSheetOpen });
   const backup = useBackup({ places, setPlaces, owner, setMessage });
   const importInput = useRef(null);
   const panelBody = useRef(null);
@@ -64,6 +66,7 @@ export default function App() {
   useEffect(() => {
     setForm(null);
     setVisitPlaceId(null);
+    setSharePlace(null);
     setSavedQuery('');
     setSavedTarget(null);
     setFocusDestination(null);
@@ -306,6 +309,7 @@ export default function App() {
     }
     revealSavedPlace(saved);
     setMessage(`“${saved.name}”${josa(saved.name, '을', '를')} 가고 싶은 곳에 저장했어요.`);
+    return true;
   }
 
   // ───── 내 위치·거리 필터 ─────
@@ -412,7 +416,7 @@ export default function App() {
     <SavedList shown={shown} total={places.length} sortOrder={sortOrder} onSort={changeSort} listProps={{
       myPos, searching: !!activeQuery.trim(), onFocus: focusPlace,
       onEdit: p => { focusPlace(p, false); openForm([p.lat, p.lng], p); },
-      onShare: p => shareList([p], `“${p.name}”`), onDelete: deletePlace, onAgain: visitAgain,
+      onShare: setSharePlace, onDelete: deletePlace, onAgain: visitAgain,
       onVisits: p => setVisitPlaceId(p.id)
     }} />
   );
@@ -433,9 +437,13 @@ export default function App() {
           <div className="panel__body" ref={panelBody} hidden={!!form}>
             <BrandHeader counts={counts} />
 
+            {shareError && <ShareErrorNotice message={shareError} onClose={dismissShareError} />}
             {shared && (
-              <SharedNotice shared={shared} places={places} onAdd={addShared} onAddAll={addAllShared}
-                onClose={closeShared} onFocus={s => focusPlace(s, false)} />
+              <SharedNotice shared={shared} places={places} adding={adding} mapReady={!!map} onAdd={addShared} onAddAll={addAllShared}
+                onClose={closeShared} onFocus={(place, index) => {
+                  focusPlace(place, false);
+                  map.openSharedPlace(index);
+                }} />
             )}
             <SavedSearch scope={searchScope} onScope={scope => { setSearchScope(scope); setSheetOpen(true); }}
               query={savedQuery} onQuery={setSavedQuery}
@@ -519,6 +527,7 @@ export default function App() {
 
       <StatsDialog open={statsOpen} places={places} onClose={() => setStatsOpen(false)} onFocusPlace={focusPlace} />
       {visitPlace && <VisitDialog key={visitPlace.id} place={visitPlace} onChange={editVisit} onClose={() => setVisitPlaceId(null)} />}
+      {sharePlace && <SharePlaceDialog place={sharePlace} onClose={() => setSharePlace(null)} />}
       {collectionsOpen && (
         <CollectionsDialog places={places} collections={collections} initialCollection={collection}
           onChange={editCollectionMembers} onRename={renamePlaceCollection} onClose={() => setCollectionsOpen(false)} />

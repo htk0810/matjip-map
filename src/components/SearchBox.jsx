@@ -1,5 +1,5 @@
 // 가게 검색: 카카오 장소 검색으로 찾고, 결과를 누르면 onPick(결과)
-import { useRef, useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
 import { findDuplicate, formatDistance, groupKakaoResults, tagFromCategory, TAG_ICONS } from '../lib/places.js';
 
 // 카카오 분류 "음식점 > 카페 > 커피전문점 > 스타벅스"에서 세 번째 칸(없으면 그 앞)만 보여 준다.
@@ -10,8 +10,17 @@ const lastCategory = category => {
 };
 
 export function SearchResults({ results, places, onPick, onQuickSave, onOpenSaved }) {
+  const list = useRef(null);
+  const focusAfterSave = useRef(null);
+  useLayoutEffect(() => {
+    const id = focusAfterSave.current;
+    if (id == null) return;
+    focusAfterSave.current = null;
+    list.current.querySelector(`[data-saved-result="${CSS.escape(id)}"]`)?.focus();
+  }, [places]);
+
   return (
-    <ul className="results">
+    <ul className="results" ref={list}>
       {results.map(result => {
         const match = onOpenSaved && findDuplicate({
           name: result.place_name, kakaoId: result.id, lat: Number(result.y), lng: Number(result.x)
@@ -20,6 +29,7 @@ export function SearchResults({ results, places, onPick, onQuickSave, onOpenSave
         return (
           <li key={result.id} className="search-result">
             <button type="button" className="result" onClick={() => saved ? onOpenSaved(saved, 'map') : onPick(result)}
+              data-saved-result={saved ? result.id : undefined}
               aria-label={saved ? `${result.place_name} 지도에서 보기` : undefined}>
               <span className="result__icon" aria-hidden="true">{TAG_ICONS[tagFromCategory(result.category_name)] || '📍'}</span>
               <span className="result__text">
@@ -38,7 +48,10 @@ export function SearchResults({ results, places, onPick, onQuickSave, onOpenSave
               <button type="button" className="tool search-result__save" onClick={() => onOpenSaved(saved, 'list')}
                 aria-label={`${result.place_name} 내 맛집에서 보기`}>목록에서 보기</button>
             ) : onQuickSave && (
-              <button type="button" className="tool search-result__save search-result__save--add" onClick={() => onQuickSave(result)}
+              <button type="button" className="tool search-result__save search-result__save--add" onClick={event => {
+                const savedNow = onQuickSave(result);
+                if (savedNow && event.detail === 0) focusAfterSave.current = String(result.id);
+              }}
                 aria-label={`${result.place_name} ${match ? '중복 확인' : '가고 싶은 곳에 저장'}`}>
                 {match ? '확인' : '저장'}
               </button>
@@ -92,7 +105,11 @@ export default function SearchBox({ places = [], onPick, onQuickSave, onOpenSave
       <form className="search__form" onSubmit={search} role="search">
         <label htmlFor={inputId} className="visually-hidden">가게 이름 검색</label>
         <input id={inputId} className="field" type="search" placeholder="예: 성수 카페, 스타벅스"
-          value={query} onChange={e => setQuery(e.target.value)} onFocus={onFocus} autoComplete="off" />
+          value={query} onChange={e => {
+            const next = e.target.value;
+            setQuery(next);
+            if (next.trim() !== query.trim()) clear();
+          }} onFocus={onFocus} autoComplete="off" />
         <button type="submit" className="btn btn--secondary">검색</button>
       </form>
       {status && (

@@ -107,3 +107,75 @@ test('기록 파일을 불러오면 없는 맛집만 더해진다', async ({ pag
   await expect(page.getByRole('status').filter({ hasText: '1곳을 가져왔어요.' })).toBeVisible();
   expect((await saved(page)).map(p => p.id)).toEqual([NOODLE.id, CAFE.id]);
 });
+
+test('선택한 메뉴 사진만 공유되고 받는 사람이 추가하면 새로고침 후에도 남는다', async ({ page, browser, context }) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await openWith(page, [NOODLE]);
+  await openMyPlaces(page);
+  await menu(page, NOODLE.id, '공유');
+  const dialog = page.getByRole('dialog', { name: '맛집 공유' });
+  const image = await page.evaluate(() => {
+    const canvas = document.createElement('canvas');
+    canvas.width = 560;
+    canvas.height = 340;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#c44932';
+    ctx.fillRect(0, 0, 560, 340);
+    ctx.fillStyle = '#ffe6b4';
+    ctx.fillRect(40, 60, 400, 210);
+    return canvas.toDataURL('image/jpeg').split(',')[1];
+  });
+  await dialog.getByLabel('메뉴 사진 추가').setInputFiles({
+    name: 'menu.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(image, 'base64')
+  });
+  await expect(dialog.getByRole('status')).toHaveText('메뉴 사진을 저장했어요.');
+  await expect(dialog.getByRole('img', { name: '공유할 메뉴 사진 미리보기' })).toBeVisible();
+  const includePhoto = dialog.getByLabel('먹은 메뉴 사진 함께 보내기');
+  await expect(includePhoto).toBeVisible();
+  await expect(includePhoto).not.toBeChecked();
+  await dialog.getByRole('button', { name: '링크 복사' }).click();
+  await expect(dialog.getByRole('status')).toHaveText('맛집 링크를 복사했어요.');
+  const plain = await page.evaluate(() => navigator.clipboard.readText());
+  await includePhoto.check();
+  await dialog.getByRole('button', { name: '링크 복사' }).click();
+  await expect(dialog.getByRole('status')).toHaveText('메뉴 사진이 포함된 링크를 복사했어요.');
+  const withPhoto = await page.evaluate(() => navigator.clipboard.readText());
+
+  const receiver = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  try {
+    const friend = await receiver.newPage();
+    await friend.route(/kakao\.com|daumcdn\.net/, route => route.abort());
+    await friend.goto(plain);
+    const notice = friend.getByRole('region', { name: '친구가 보낸 맛집 1곳' });
+    const sharedPhoto = notice.getByRole('img', { name: '친구가 보낸 메뉴 사진' });
+    await expect(notice).toContainText(NOODLE.name);
+    await expect(sharedPhoto).toHaveCount(0);
+
+    await friend.goto(withPhoto);
+    await expect(sharedPhoto).toBeVisible();
+    await expect.poll(() => sharedPhoto.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+    await notice.getByRole('button', { name: '추가', exact: true }).click();
+    await expect(notice.getByRole('button', { name: '이미 있음' })).toBeDisabled();
+    const [received] = await saved(friend);
+    expect(received).toMatchObject({ name: NOODLE.name, status: 'want' });
+    expect(received).not.toHaveProperty('photo');
+    await friend.reload();
+    await openMyPlaces(friend);
+    const savedPhoto = card(friend, received.id).locator('.place__thumb');
+    await expect(savedPhoto).toBeVisible();
+    await expect.poll(() => savedPhoto.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+  } finally {
+    await receiver.close();
+  }
+});
+
+test('휴대폰에서 잘못된 공유 링크를 열면 상단 안내가 바로 보인다', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.route(/kakao\.com|daumcdn\.net/, route => route.abort());
+  await page.goto('/#share=invalid-code');
+  const notice = page.getByRole('region', { name: '공유 링크 안내' });
+  await expect(notice.getByRole('alert')).toHaveText('공유 링크를 읽지 못했어요. 보낸 사람에게 링크를 다시 요청해 주세요.');
+  await expect(notice).toBeInViewport();
+  await notice.getByRole('button', { name: '닫기', exact: true }).click();
+  await expect(notice).toHaveCount(0);
+});

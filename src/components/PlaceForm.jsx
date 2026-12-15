@@ -169,7 +169,7 @@ export default function PlaceForm({ place, preset, latlng, places, collections, 
       </div>
 
       <div className="form-row">
-        <span className="form-label" id="placePhotoLabel">사진 (선택)</span>
+        <span className="form-label" id="placePhotoLabel">메뉴 사진 (선택)</span>
         {photoUrl ? (
           <div className="photo-field">
             <img src={photoUrl} alt="고른 맛집 사진" className="photo-field__img" />
@@ -188,7 +188,7 @@ export default function PlaceForm({ place, preset, latlng, places, collections, 
           </label>
         )}
         {photoError && <p className="field__error" role="alert">{photoError}</p>}
-        <p className="muted">사진은 이 기기에만 저장돼요. 다른 기기와 동기화되지 않아요.</p>
+        <p className="muted">사진은 이 기기에 저장돼요. 맛집을 공유할 때 사진을 함께 보낼 수 있어요.</p>
       </div>
 
       <fieldset className="form-row">

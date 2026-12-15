@@ -1,18 +1,27 @@
 // 공유: 맛집 목록을 링크로 보내고(#share=…), 친구가 보낸 링크를 열면 그 맛집들을 보여 준다
-import { useEffect, useState } from 'react';
-import { encodeShare, decodeShare, isDuplicate } from '../lib/share.js';
+import { useEffect, useRef, useState } from 'react';
+import { decodeShare, fromBase64Url, isDuplicate, makeShareUrl } from '../lib/share.js';
+import { deletePhoto, setPhoto } from '../lib/photos.js';
 
 function toPlace(s) {
   return { id: crypto.randomUUID(), name: s.name, status: 'want', memo: s.memo, lat: s.lat, lng: s.lng, kakaoId: s.kakaoId, tag: s.tag };
 }
 
-export default function useSharedLink({ map, places, setPlaces, setMessage, setSheetOpen }) {
+export default function useSharedLink({ map, owner, setPlaces, setMessage, setSheetOpen }) {
   const [shared, setShared] = useState(null);         // 친구가 보낸 맛집 목록
+  const [shareError, setShareError] = useState('');
+  const [adding, setAdding] = useState(false);
+  const importing = useRef(false);
 
   // ───── 공유 보내기 ─────
   async function shareList(list, label) {
     if (list.length === 0) return setMessage('공유할 맛집이 없어요.');
-    const url = `${location.origin}${location.pathname}#share=${await encodeShare(list)}`;
+    let url;
+    try {
+      url = await makeShareUrl(list);
+    } catch {
+      return setMessage('공유 링크를 만들지 못했어요.');
+    }
     const text = `${label} 맛집 ${list.length}곳을 보냈어요.`;
     if (navigator.share) {
       try {
@@ -32,36 +41,83 @@ export default function useSharedLink({ map, places, setPlaces, setMessage, setS
 
   // ───── 공유 받기: 주소에 #share=가 있으면 친구가 보낸 맛집을 보여준다 ─────
   useEffect(() => {
-    if (!map) return;
+    let active = true;
+    let request = 0;
     async function handleSharedLink() {
       if (!location.hash.startsWith('#share=')) return;
-      const code = location.hash.slice('#share='.length);
-      history.replaceState(null, '', location.pathname + location.search);   // 새로고침해도 다시 안 뜨게 주소에서 지운다
+      const hash = location.hash;
+      const current = ++request;
       let list;
       try {
-        list = await decodeShare(code);
+        list = await decodeShare(hash.slice('#share='.length));
       } catch {
-        return setMessage('공유 링크를 읽지 못했어요. 링크가 잘리지 않았는지 확인해 주세요.');
+        list = null;
       }
-      if (list.length === 0) return;
-      setShared(list);
+      if (!active || current !== request || location.hash !== hash) return;
+      history.replaceState(null, '', location.pathname + location.search);
       setSheetOpen(true);
-      map.fitPositions(list.map(s => [s.lat, s.lng]), { minLevel: 4 });
+      setShared(list?.length ? list : null);
+      setShareError(list?.length ? '' : list
+        ? '링크에 추가할 맛집이 없어요. 보낸 사람에게 링크를 다시 요청해 주세요.'
+        : '공유 링크를 읽지 못했어요. 보낸 사람에게 링크를 다시 요청해 주세요.');
     }
     handleSharedLink();
     window.addEventListener('hashchange', handleSharedLink);   // 페이지가 열린 채로 다른 공유 링크를 열어도 받게
-    return () => window.removeEventListener('hashchange', handleSharedLink);
-  }, [map]);
+    return () => {
+      active = false;
+      window.removeEventListener('hashchange', handleSharedLink);
+    };
+  }, [setSheetOpen]);
 
-  function addShared(s) {
-    if (!isDuplicate(s, places)) setPlaces(ps => [...ps, toPlace(s)]);
-  }
-  function addAllShared() {
-    const fresh = [];
-    shared.forEach(s => { if (!isDuplicate(s, [...places, ...fresh])) fresh.push(s); });
-    setPlaces(ps => [...ps, ...fresh.map(toPlace)]);
-    setMessage(`${fresh.length}곳을 “가고 싶은 곳”에 추가했어요.`);
+  useEffect(() => {
+    if (map && shared) map.fitPositions(shared.map(s => [s.lat, s.lng]), { minLevel: 4 });
+  }, [map, shared]);
+
+  async function addPlaces(list, showCount) {
+    if (importing.current) return;
+    importing.current = true;
+    setAdding(true);
+    const photoEntry = list.find(entry => entry.photo);
+    const photoPlace = photoEntry && toPlace(photoEntry);
+    let photoSaved = false;
+    let saved = false;
+    let keptPhoto = false;
+    let added = 0;
+    try {
+      // 사진 쓰기가 끝나야 화면에 추가 완료를 표시해요. 바로 새로고침해도 사진이 남아요.
+      if (photoPlace) {
+        const jpeg = new Blob([fromBase64Url(photoEntry.photo)], { type: 'image/jpeg' });
+        photoSaved = await setPhoto(photoPlace.id, jpeg).then(() => true, () => false);
+      }
+      saved = setPlaces(current => {
+        const next = [...current];
+        for (const entry of list) {
+          if (isDuplicate(entry, next)) continue;
+          if (entry === photoEntry) {
+            next.push(photoPlace);
+            keptPhoto = true;
+          } else {
+            next.push(toPlace(entry));
+          }
+          added++;
+        }
+        return added ? next : current;
+      }, owner ?? null);
+      if (saved && keptPhoto && !photoSaved) setMessage('맛집은 추가했지만 메뉴 사진을 저장하지 못했어요.');
+      else if (saved && showCount) setMessage(`${added}곳을 “가고 싶은 곳”에 추가했어요.`);
+    } catch {
+      setMessage('맛집을 추가하지 못했어요. 브라우저 저장 공간을 확인해 주세요.');
+    } finally {
+      if (photoSaved && (!saved || !keptPhoto)) deletePhoto(photoPlace.id).catch(() => {});
+      importing.current = false;
+      setAdding(false);
+    }
   }
 
-  return { shared, closeShared: () => setShared(null), shareList, addShared, addAllShared };
+  return {
+    shared, adding, closeShared: () => setShared(null), shareList,
+    shareError, dismissShareError: () => setShareError(''),
+    addShared: entry => addPlaces([entry], false),
+    addAllShared: () => addPlaces(shared, true)
+  };
 }

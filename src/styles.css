@@ -247,7 +247,8 @@ summary.search-group__title { cursor: pointer; padding: var(--s-2) 0; }
 .sync-controls > :not(summary) { margin-top: var(--s-2); }
 .shared-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--s-1); max-height: 200px; overflow-y: auto; }
 .shared-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); }
-.shared-list__name { background: none; border: none; padding: var(--s-2) 0; text-align: left; cursor: pointer; font-size: 15px; }
+.shared-list__name { display: flex; align-items: center; gap: var(--s-2); background: none; border: none; padding: var(--s-2) 0; text-align: left; cursor: pointer; font-size: 15px; }
+.shared-list__photo { width: 64px; height: 56px; flex: none; object-fit: cover; border-radius: var(--r-sm); }
 
 /* ───── 추가·수정 폼 ───── */
 .place-form__head { display: flex; flex-direction: column; gap: var(--s-1); }
@@ -287,6 +288,8 @@ summary.search-group__title { cursor: pointer; padding: var(--s-2) 0; }
 .library-dialog__header h2 { font-size: 24px; font-weight: 700; }
 .dialog-section { padding: var(--s-3); background: var(--card); border: 1px solid var(--line); border-radius: var(--r-md); }
 .dialog-status { color: var(--muted); font-size: 14px; }
+.share-photo-preview { max-width: 100%; max-height: 160px; object-fit: contain; justify-self: start; border-radius: var(--r-sm); }
+.share-photo-option { display: flex; align-items: center; gap: var(--s-2); cursor: pointer; }
 .record-list { list-style: none; margin: 0; padding: 0; }
 .record-list li { display: flex; align-items: center; justify-content: space-between; gap: var(--s-2); padding: var(--s-2) 0; border-bottom: 1px solid var(--line); }
 .record-list time { font-weight: 600; font-variant-numeric: tabular-nums; }

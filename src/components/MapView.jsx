@@ -1,9 +1,11 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { usePhotoUrl } from '../lib/photos.js';
+import { sharePhotoSrc } from '../lib/share.js';
 import { COLORS, LABELS, TAG_ICONS, NO_TAG_ICON, formatDistance, kakaoLink, directionsLink, tagFromCategory } from '../lib/places.js';
 
 const toPosition = latLng => [latLng.getLat(), latLng.getLng()];
+const sharedMarkerKey = index => `shared-${index}`;
 
 function useKakaoMap(container) {
   const [map, setMap] = useState(null);
@@ -129,6 +131,7 @@ export default function MapView({
         return () => maps.event.removeListener(native, 'idle', handler);
       },
       openPlace: placeId => setActive({ placeId }),
+      openSharedPlace: index => setActive({ key: sharedMarkerKey(index) }),
       closePopup: () => setActive(null)
     });
     return () => setMap(null);
@@ -184,9 +187,10 @@ export default function MapView({
   }
 
   shared?.forEach((s, i) => markers.push({
-    key: `shared-${i}`, position: [s.lat, s.lng], name: s.name, color: '#1e1b18', tag: s.tag,
+    key: sharedMarkerKey(i), position: [s.lat, s.lng], name: s.name, color: '#1e1b18', tag: s.tag,
     content: (
       <div className="popup">
+        {s.photo && <img className="popup__photo" src={sharePhotoSrc(s.photo)} alt="친구가 보낸 메뉴 사진" />}
         <strong className="popup__name">{s.name}</strong>
         <span className="popup__meta">친구 추천{s.tag ? ` · ${s.tag}` : ''}</span>
         {s.memo && <p className="popup__memo">{s.memo}</p>}

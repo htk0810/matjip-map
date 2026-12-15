@@ -1,7 +1,19 @@
 // 맨 위 알림 두 가지: 친구가 보낸 맛집, 백업 알림
-import { isDuplicate } from '../lib/share.js';
+import { useEffect, useRef } from 'react';
+import { isDuplicate, sharePhotoSrc } from '../lib/share.js';
 
-export function SharedNotice({ shared, places, onAdd, onAddAll, onClose, onFocus }) {
+export function ShareErrorNotice({ message, onClose }) {
+  const notice = useRef(null);
+  useEffect(() => { notice.current.focus(); }, [message]);
+  return (
+    <section className="notice notice--shared" tabIndex={-1} ref={notice} aria-label="공유 링크 안내">
+      <p role="alert">{message}</p>
+      <div className="btn-row"><button type="button" className="btn btn--secondary" onClick={onClose}>닫기</button></div>
+    </section>
+  );
+}
+
+export function SharedNotice({ shared, places, adding, mapReady, onAdd, onAddAll, onClose, onFocus }) {
   return (
     <section className="notice notice--shared" aria-labelledby="sharedTitle">
       <h2 id="sharedTitle" className="notice__title">친구가 보낸 맛집 {shared.length}곳</h2>
@@ -10,16 +22,17 @@ export function SharedNotice({ shared, places, onAdd, onAddAll, onClose, onFocus
           const dup = isDuplicate(s, places);
           return (
             <li key={i}>
-              <button type="button" className="shared-list__name" onClick={() => onFocus(s)}>
-                {s.name}{s.tag && <span className="muted"> · {s.tag}</span>}
+              <button type="button" className="shared-list__name" disabled={!mapReady} onClick={() => onFocus(s, i)}>
+                {s.photo && <img className="shared-list__photo" src={sharePhotoSrc(s.photo)} alt="친구가 보낸 메뉴 사진" />}
+                <span>{s.name}{s.tag && <span className="muted"> · {s.tag}</span>}</span>
               </button>
-              <button type="button" className="tool" disabled={dup} onClick={() => onAdd(s)}>{dup ? '이미 있음' : '추가'}</button>
+              <button type="button" className="tool" disabled={dup || adding} onClick={() => onAdd(s)}>{dup ? '이미 있음' : '추가'}</button>
             </li>
           );
         })}
       </ul>
       <div className="btn-row">
-        <button type="button" className="btn btn--secondary" disabled={shared.every(s => isDuplicate(s, places))} onClick={onAddAll}>
+        <button type="button" className="btn btn--secondary" disabled={adding || shared.every(s => isDuplicate(s, places))} onClick={onAddAll}>
           모두 내 지도에 추가
         </button>
         <button type="button" className="btn btn--secondary" onClick={onClose}>닫기</button>

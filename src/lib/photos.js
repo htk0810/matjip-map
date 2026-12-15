@@ -1,6 +1,7 @@
 // 맛집 사진: 이 기기 브라우저의 IndexedDB에만 저장한다 (맛집 id → 사진 Blob).
 // localStorage는 용량이 작고(약 5MB) 맛집 목록은 동기화로 서버에 올라가서, 사진은 따로 둔다.
 import { useEffect, useState } from 'react';
+import { MAX_SHARE_PHOTO_BYTES } from './share.js';
 
 const DB_NAME = 'forkspot-photos';
 const STORE = 'photos';
@@ -52,16 +53,36 @@ export async function movePhoto(fromId, toId) {
 }
 
 // 고른 사진을 긴 변 800px JPEG로 줄인다. 휴대폰 원본(수 MB)을 그대로 넣지 않기 위해서
+function jpegThumbnail(bitmap, maxSide, quality) {
+  const scale = Math.min(1, maxSide / Math.max(bitmap.width, bitmap.height));
+  const canvas = document.createElement('canvas');
+  canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+  canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+  return new Promise((resolve, reject) => canvas.toBlob(
+    blob => blob ? resolve(blob) : reject(new Error('사진을 줄이지 못했어요.')), 'image/jpeg', quality));
+}
+
 export async function shrinkPhoto(file) {
   const bitmap = await createImageBitmap(file, { imageOrientation: 'from-image' });
-  const scale = Math.min(1, MAX_SIDE / Math.max(bitmap.width, bitmap.height));
-  const canvas = document.createElement('canvas');
-  canvas.width = Math.round(bitmap.width * scale);
-  canvas.height = Math.round(bitmap.height * scale);
-  canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
-  bitmap.close();
-  return new Promise((resolve, reject) => canvas.toBlob(
-    blob => blob ? resolve(blob) : reject(new Error('사진을 줄이지 못했어요.')), 'image/jpeg', 0.82));
+  try {
+    return await jpegThumbnail(bitmap, MAX_SIDE, 0.82);
+  } finally {
+    bitmap.close();
+  }
+}
+
+export async function shrinkSharePhoto(file) {
+  const bitmap = await createImageBitmap(file);
+  try {
+    for (const [side, quality] of [[240, 0.65], [192, 0.5], [144, 0.45], [112, 0.4]]) {
+      const photo = await jpegThumbnail(bitmap, side, quality);
+      if (photo.size <= MAX_SHARE_PHOTO_BYTES) return photo;
+    }
+    throw new Error('공유할 사진을 줄이지 못했어요.');
+  } finally {
+    bitmap.close();
+  }
 }
 
 // 화면에서 쓰는 사진 주소(blob: URL). 사진이 없으면 null

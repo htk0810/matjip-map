@@ -105,6 +105,22 @@ test('공유 링크: 망가진 링크는 오류를 낸다(앱은 이 오류를 �
   await assert.rejects(decodeShare(''));
 });
 
+test('공유 링크: 한 곳에 고른 JPEG만 포함하고 잘못된 사진은 장소 정보에서 제외한다', async () => {
+  const place = { name: '카페', lat: 37.5, lng: 127 };
+  const photo = toBase64Url(Uint8Array.of(255, 216, 1, 2, 255, 217));
+  const [withPhoto] = await decodeShare(await encodeShare([place], photo));
+  assert.equal(withPhoto.photo, photo);
+
+  const multiple = await decodeShare(await encodeShare([place, place], photo));
+  assert.ok(multiple.every(entry => !Object.hasOwn(entry, 'photo')));
+
+  for (const invalid of ['A', 'data:image/svg+xml;base64,AAAA', 'A'.repeat(11000)]) {
+    const [withoutPhoto] = await decodeShare(await encodeShare([place], invalid));
+    assert.equal(withoutPhoto.name, place.name);
+    assert.ok(!Object.hasOwn(withoutPhoto, 'photo'));
+  }
+});
+
 test('isDuplicate: 같은 카카오 장소이거나, 같은 이름이 50m 안에 있으면 중복', () => {
   const places = [{ name: '김치찌개집', lat: 37.5670, lng: 126.9925, kakaoId: '111' }];
   assert.equal(isDuplicate({ name: '다른이름', lat: 37.0, lng: 127.0, kakaoId: '111' }, places), true);
