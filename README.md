@@ -43,7 +43,7 @@
 | 지도·검색 | 카카오맵 JavaScript SDK (지도, 장소 검색, 길찾기 링크) |
 | 저장 | 브라우저 localStorage (맛집 기록), IndexedDB (사진) |
 | 동기화 (선택) | Supabase (로그인, 데이터베이스) |
-| 테스트·배포 | 계산 테스트 34개 (Node 기본 테스트 도구), 화면 테스트 9개 (Playwright), GitHub Actions → GitHub Pages |
+| 테스트·배포 | 계산 테스트 39개 (Node 기본 테스트 도구), 화면 테스트 9개 (Playwright), GitHub Actions → GitHub Pages |
 
 ## 사진 저장과 배포
 
@@ -247,6 +247,7 @@ flowchart LR
 │   ├── styles.css             색·간격 변수, 버튼·카드·지도 위 버튼, 휴대폰 서랍 화면
 │   ├── hooks/                 한 묶음으로 움직이는 상태와 동작
 │   │   ├── useBackup.js       파일로 저장·불러오기, 백업 알림
+│   │   ├── usePlaceEdits.js   방문 기록·모음 고치기
 │   │   ├── useSharedLink.js   공유 링크 보내기·받기
 │   │   └── useUndoDelete.js   삭제와 되돌리기, 지운 가게 사진 정리
 │   ├── components/            화면 조각 (상태는 App에서 받기만 함)
@@ -269,15 +270,17 @@ flowchart LR
 │   │   └── SyncControls.jsx   이메일 로그인 링크와 동기화 상태
 │   └── lib/                   화면과 상관없는 계산 (자동 테스트 대상)
 │       ├── places.js          거리 계산, 필터, 방문 기록, 중복 찾기, 음식 종류 분류
+│       ├── placeView.js       필터·검색·모음·지도 범위·정렬을 적용해 보여 줄 맛집 고르기
 │       ├── nearby.js          현재 위치 얻기, 주변 음식점·카페 찾기 (카카오 분류 코드 FD6·CE7)
 │       ├── share.js           공유 링크 만들기·읽기 (# 뒤에 압축해서 담음)
 │       ├── stats.js           통계 계산
 │       ├── placeSync.js       두 기기 기록 합치기 규칙
 │       ├── photos.js          맛집 사진 저장 (IndexedDB, 긴 변 800px로 줄임)
 │       └── supabase.js        Supabase 연결 (주소·키가 없으면 동기화 끔)
-├── tests/                     node --test 자동 테스트 34개
+├── tests/                     node --test 자동 테스트 39개
 │   ├── core.test.js           places·share·stats
 │   ├── nearby.test.js         주변 추천
+│   ├── placeView.test.js      보여 줄 맛집 고르기
 │   └── sync.test.js           동기화 합치기
 ├── e2e/places.spec.js         Playwright 화면 테스트 9개
 ├── playwright.config.js       화면 테스트 설정 (설치된 Chrome 사용, 개발 서버 자동 실행)
