@@ -2,7 +2,7 @@
 import { setPhoto, deletePhoto, movePhoto } from './lib/photos.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ALL_FILTERS, matches, matchesSavedSearch, sortPlaces, pickUnvisited,
+  ALL_FILTERS, matches, matchesSavedSearch, pickUnvisited,
   withVisit, tagFromCategory, mergePlaces, findDuplicate, changeVisit, validVisitDate, today,
   changeCollectionMembers, renameCollection, josa
 } from './lib/places.js';
@@ -21,6 +21,7 @@ import CollectionsDialog from './components/CollectionsDialog.jsx';
 import SyncControls from './components/SyncControls.jsx';
 import { SharedNotice, ShareErrorNotice, BackupNotice } from './components/Notices.jsx';
 import { reconcilePlaces } from './lib/placeSync.js';
+import { placeView } from './lib/placeView.js';
 import { getCurrentLocation } from './lib/nearby.js';
 import usePlaceLibrary from './usePlaceLibrary.js';
 import useBackup from './hooks/useBackup.js';
@@ -113,16 +114,9 @@ export default function App() {
     return map.onIdle(refreshBounds);
   }, [map, mapAreaOnly]);
 
-  // 고른 음식 종류의 맛집이 다 지워졌으면 그 필터는 "모든 종류"로 본다
-  const tagInUse = filters.tag === 'all' || places.some(p => p.tag === filters.tag);
-  const view = { ...filters, tag: tagInUse ? filters.tag : 'all', myPos };
-  const activeQuery = searchScope === 'saved' ? savedQuery : '';
-  const collections = [...new Set(places.flatMap(p => p.collections || []))].sort((a, b) => a.localeCompare(b, 'ko'));
-  const collection = collections.includes(selectedCollection) ? selectedCollection : '';
-  const collectionPlaces = collection ? places.filter(p => p.collections?.includes(collection)) : places;
-  const order = sortOrder === 'default' && filters.near ? 'distance' : sortOrder;
-  const shown = sortPlaces(collectionPlaces.filter(p => matches(p, view) && matchesSavedSearch(p, activeQuery)
-    && (!mapBounds || mapBounds.contains([p.lat, p.lng]))), order, myPos);
+  const { view, activeQuery, collections, collection, collectionPlaces, shown } = placeView({
+    places, filters, myPos, searchScope, savedQuery, selectedCollection, sortOrder, mapBounds
+  });
   const picks = pickIds.map(id => shown.find(p => p.id === id && p.status === 'want')).filter(Boolean);
   const visiblePickIds = new Set(picks.map(p => p.id));
   const visitPlace = places.find(p => p.id === visitPlaceId);
