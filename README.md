@@ -45,7 +45,7 @@
 | 지도·검색 | 카카오맵 JavaScript SDK (지도, 장소 검색, 길찾기 링크) |
 | 저장 | 브라우저 localStorage (맛집 기록), IndexedDB (사진) |
 | 동기화 (선택)·사용 지표 | Supabase (로그인, 데이터베이스) |
-| 테스트·배포 | 계산 테스트 50개 (Node 기본 테스트 도구), 화면 테스트 11개 (Playwright), GitHub Actions → GitHub Pages |
+| 테스트·배포 | 계산 테스트 52개 (Node 기본 테스트 도구), 화면 테스트 11개 (Playwright), GitHub Actions → GitHub Pages |
 
 ## 사진 저장과 배포
 
@@ -292,7 +292,7 @@ flowchart LR
 │       ├── metrics.js         익명 사용 지표 (단계별 하루 한 번)
 │       ├── photos.js          맛집 사진 저장 (IndexedDB, 긴 변 800px로 줄임)
 │       └── supabase.js        Supabase 연결 (주소·키가 없으면 동기화 끔)
-├── tests/                     node --test 자동 테스트 50개
+├── tests/                     node --test 자동 테스트 52개
 │   ├── core.test.js           places·share·stats
 │   ├── metrics.test.js        사용 지표 하루 한 번 규칙
 │   ├── nearby.test.js         주변 추천

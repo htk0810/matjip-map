@@ -46,3 +46,15 @@ test('같은 이름 결과 중 붙여 넣은 주소와 겹치는 곳을 앞으�
 test('이름에 이미 구 이름이 있으면 검색어에 또 붙이지 않는다', () => {
   assert.equal(parsePastedPlace('성동구청 구내식당\n서울 성동구 고산자로 270').query, '성동구청 구내식당');
 });
+
+// 2026-12-24 실제 아이폰 앱에서 "공유 → 복사"한 문구 그대로 (카카오 검색에서 둘 다 같은 가게가 맨 위로 나왔다)
+test('실제 카카오맵 공유 문구: 이름표와 가게 이름 한 줄', () => {
+  assert.deepEqual(parsePastedPlace('[카카오맵] 노량해전'), { name: '노량해전', address: '', query: '노량해전' });
+});
+
+test('실제 네이버 지도 공유 문구: 이름·주소(줄 끝 \\r 포함)·짧은 링크', () => {
+  const text = '노량해전 노량진횟집\n서울 동작구 만양로16길 4 1층 노량해전\r\nhttps://naver.me/5rsMb3G7';
+  assert.deepEqual(parsePastedPlace(text), {
+    name: '노량해전 노량진횟집', address: '서울 동작구 만양로16길 4 1층 노량해전', query: '동작구 노량해전 노량진횟집'
+  });
+});
