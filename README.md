@@ -33,7 +33,7 @@
 
 - **저장하기**: 카카오 장소 검색으로 가게를 찾아 저장하거나, 지도를 눌러 직접 핀을 꽂아요. 카카오맵·네이버 지도에서 복사한 공유 문구를 검색창에 붙여 넣으면 가게 이름과 동네를 뽑아 바로 검색해요. 같은 가게를 두 번 저장하려고 하면 알려 주고, 두 기록을 합칠 수 있어요.
 - **기록하기**: 가본 곳에는 별점, 메모, 방문 날짜, 사진 한 장을 남겨요. 다시 가면 "또 갔어요" 한 번으로 방문이 쌓여요.
-- **고르기**: 종류·거리·지도 범위로 걸러 보고, "오늘 뭐 먹지?"로 가고 싶은 곳 중 하나를 뽑거나 내 위치 주변 가게를 추천받아요.
+- **고르기**: 종류·거리·지도 범위로 걸러 보고, "오늘 뭐 먹지?"로 가고 싶은 곳 중 하나를 뽑거나 내 위치 주변 가게를 추천받아요. 가고 싶은 곳으로 저장한 지 30일이 넘은 곳은 앱을 열 때 다시 보여 주고, "갔어요 / 관심 없어요 / 다음에 볼게요"로 정리해요.
 - **나누기**: 맛집이나 목록을 링크로 보내요. 맛집 한 곳을 공유할 때 메뉴 사진을 선택해 함께 보낼 수 있고, 받은 사람은 사진을 포함한 기록을 자기 지도에 담을 수 있어요.
 - **그 밖에**: 카카오맵 길찾기 연결, 방문 통계, 맛집 모음, 파일 백업, 어두운 화면.
 
@@ -45,7 +45,7 @@
 | 지도·검색 | 카카오맵 JavaScript SDK (지도, 장소 검색, 길찾기 링크) |
 | 저장 | 브라우저 localStorage (맛집 기록), IndexedDB (사진) |
 | 동기화 (선택)·사용 지표 | Supabase (로그인, 데이터베이스) |
-| 테스트·배포 | 계산 테스트 52개 (Node 기본 테스트 도구), 화면 테스트 11개 (Playwright), GitHub Actions → GitHub Pages |
+| 테스트·배포 | 계산 테스트 57개 (Node 기본 테스트 도구), 화면 테스트 13개 (Playwright), GitHub Actions → GitHub Pages |
 
 ## 사진 저장과 배포
 
@@ -263,6 +263,7 @@ flowchart LR
 │   │   ├── usePlaceEdits.js   방문 기록·모음 고치기
 │   │   ├── usePlaceForm.js    추가·수정 폼, 저장·합치기, 검색 결과 바로 저장
 │   │   ├── useSharedLink.js   공유 링크 보내기·받기
+│   │   ├── useStaleWants.js   오래 묵은 가고 싶은 곳 다시 꺼내기
 │   │   └── useUndoDelete.js   삭제와 되돌리기, 지운 가게 사진 정리
 │   ├── components/            화면 조각 (상태는 App에서 받기만 함)
 │   │   ├── MapView.jsx        카카오 지도, 맛집 핀, "여기에 맛집 추가" 말풍선
@@ -292,13 +293,13 @@ flowchart LR
 │       ├── metrics.js         익명 사용 지표 (단계별 하루 한 번)
 │       ├── photos.js          맛집 사진 저장 (IndexedDB, 긴 변 800px로 줄임)
 │       └── supabase.js        Supabase 연결 (주소·키가 없으면 동기화 끔)
-├── tests/                     node --test 자동 테스트 52개
+├── tests/                     node --test 자동 테스트 57개
 │   ├── core.test.js           places·share·stats
 │   ├── metrics.test.js        사용 지표 하루 한 번 규칙
 │   ├── nearby.test.js         주변 추천
 │   ├── placeView.test.js      보여 줄 맛집 고르기
 │   └── sync.test.js           동기화 합치기
-├── e2e/places.spec.js         Playwright 화면 테스트 11개
+├── e2e/places.spec.js         Playwright 화면 테스트 13개
 ├── playwright.config.js       화면 테스트 설정 (설치된 Chrome 사용, 개발 서버 자동 실행)
 ├── supabase/
 │   ├── README.md              동기화 설정 방법

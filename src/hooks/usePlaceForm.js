@@ -1,6 +1,6 @@
 // 맛집 추가·수정 폼: 폼 열기, 지도에서 위치 고르기, 저장·합치기, 검색 결과 바로 저장
 import { useEffect, useState } from 'react';
-import { tagFromCategory, mergePlaces, findDuplicate, josa } from '../lib/places.js';
+import { tagFromCategory, mergePlaces, findDuplicate, josa, today } from '../lib/places.js';
 import { setPhoto, deletePhoto, movePhoto } from '../lib/photos.js';
 import { reconcilePlaces } from '../lib/placeSync.js';
 import { track } from '../lib/metrics.js';
@@ -52,10 +52,12 @@ export default function usePlaceForm({ places, setPlaces, map, owner, collection
       }
       saved = { ...form.place, ...data, lat: form.latlng[0], lng: form.latlng[1],
         kakaoId: form.preset?.kakaoId ?? form.place.kakaoId };
+      if (saved.status === 'want' && current.status !== 'want') saved.wantSince = today();
       [saved] = reconcilePlaces([form.place], [saved], [current]);
       setPlaces(ps => ps.map(p => (p.id === saved.id ? saved : p)));
     } else {
-      saved = { id: crypto.randomUUID(), ...data, lat: form.latlng[0], lng: form.latlng[1], kakaoId: form.preset?.kakaoId };
+      saved = { id: crypto.randomUUID(), ...data, lat: form.latlng[0], lng: form.latlng[1], kakaoId: form.preset?.kakaoId,
+        wantSince: data.status === 'want' ? today() : undefined };
       setPlaces(ps => [...ps, saved]);
       track('save');
     }
@@ -104,7 +106,7 @@ export default function usePlaceForm({ places, setPlaces, map, owner, collection
     const saved = {
       id: crypto.randomUUID(), name: r.place_name, status: 'want', memo: '',
       lat: Number(r.y), lng: Number(r.x), kakaoId: r.id, tag: tagFromCategory(r.category_name),
-      collections: collection ? [collection] : undefined
+      collections: collection ? [collection] : undefined, wantSince: today()
     };
     if (!Number.isFinite(saved.lat) || !Number.isFinite(saved.lng)) return;
     let duplicate;

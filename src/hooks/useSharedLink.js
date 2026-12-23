@@ -1,11 +1,12 @@
 // 공유: 맛집 목록을 링크로 보내고(#share=…), 친구가 보낸 링크를 열면 그 맛집들을 보여 준다
 import { useEffect, useRef, useState } from 'react';
+import { today } from '../lib/places.js';
 import { decodeShare, fromBase64Url, isDuplicate, makeShareUrl } from '../lib/share.js';
 import { deletePhoto, setPhoto } from '../lib/photos.js';
 import { track } from '../lib/metrics.js';
 
 function toPlace(s) {
-  return { id: crypto.randomUUID(), name: s.name, status: 'want', memo: s.memo, lat: s.lat, lng: s.lng, kakaoId: s.kakaoId, tag: s.tag };
+  return { id: crypto.randomUUID(), name: s.name, status: 'want', memo: s.memo, lat: s.lat, lng: s.lng, kakaoId: s.kakaoId, tag: s.tag, wantSince: today() };
 }
 
 export default function useSharedLink({ map, owner, setPlaces, setMessage, setSheetOpen }) {

@@ -205,3 +205,43 @@ test('평범한 검색어를 붙여 넣으면 그대로 입력된다', async ({ 
   await expect(page.locator('#searchInput')).toHaveValue(/성수 카페/);
   await expect(page.getByRole('status').filter({ hasText: '링크만으로는' })).toHaveCount(0);
 });
+
+// 오늘에서 n일 전 날짜 (YYYY-MM-DD)
+const daysAgo = n => {
+  const d = new Date();
+  d.setDate(d.getDate() - n);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+};
+
+test('한 달 넘게 묵은 가고 싶은 곳을 꺼내 보여 주고 갔어요·관심 없어요로 정리한다', async ({ page }) => {
+  await openWith(page, [
+    { ...CAFE, id: 'old-1', name: '오래된 빵집', wantSince: daysAgo(60) },
+    { ...CAFE, id: 'old-2', name: '묵은 국수집', wantSince: daysAgo(40) },
+    { ...CAFE, id: 'new-1', name: '어제 저장한 곳', wantSince: daysAgo(1) },
+    { ...CAFE, id: 'legacy', name: '날짜 없는 곳' }
+  ]);
+  const card = page.getByRole('region', { name: '오래 기다린 가고 싶은 곳' });
+  await expect(card.locator('.result__name')).toHaveText(['오래된 빵집', '묵은 국수집']);
+  await expect(card).toContainText('60일 전 저장');
+
+  await card.getByRole('button', { name: '오래된 빵집 갔어요' }).click();
+  await expect(card.locator('.result__name')).toHaveText(['묵은 국수집']);
+  const went = (await saved(page)).find(p => p.id === 'old-1');
+  expect(went.status).toBe('visited');
+  expect(went.visits).toEqual([today()]);
+
+  await card.getByRole('button', { name: '묵은 국수집 관심 없어요' }).click();
+  await expect(card).toHaveCount(0);
+  await page.getByRole('button', { name: '되돌리기' }).click();
+  await expect(card.locator('.result__name')).toHaveText(['묵은 국수집']);
+});
+
+test('다음에 볼게요를 누르면 새로고침해도 한동안 보이지 않는다', async ({ page }) => {
+  await openWith(page, [{ ...CAFE, id: 'old-1', name: '오래된 빵집', wantSince: daysAgo(60) }]);
+  const card = page.getByRole('region', { name: '오래 기다린 가고 싶은 곳' });
+  await card.getByRole('button', { name: '다음에 볼게요' }).click();
+  await expect(card).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('heading', { name: '포크스팟' })).toBeVisible();
+  await expect(card).toHaveCount(0);
+});

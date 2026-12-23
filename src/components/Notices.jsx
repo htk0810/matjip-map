@@ -1,6 +1,7 @@
-// 맨 위 알림 두 가지: 친구가 보낸 맛집, 백업 알림
+// 알림: 친구가 보낸 맛집, 공유 링크 오류, 오래 묵은 가고 싶은 곳, 백업 알림
 import { useEffect, useRef } from 'react';
 import { isDuplicate, sharePhotoSrc } from '../lib/share.js';
+import { daysSince } from '../lib/places.js';
 
 export function ShareErrorNotice({ message, onClose }) {
   const notice = useRef(null);
@@ -51,6 +52,35 @@ export function BackupNotice({ daysAgo, onBackup, onLater }) {
       <div className="btn-row">
         <button type="button" className="btn btn--secondary" onClick={onBackup}>지금 백업</button>
         <button type="button" className="btn btn--secondary" onClick={onLater}>나중에</button>
+      </div>
+    </section>
+  );
+}
+
+// 가고 싶은 곳으로 저장한 지 30일이 넘은 곳 (오래된 순 최대 3곳)
+export function StaleWantsNotice({ places, onFocus, onWent, onNotInterested, onLater }) {
+  return (
+    <section className="notice" aria-labelledby="staleWantsTitle">
+      <h2 id="staleWantsTitle" className="notice__title">오래 기다린 가고 싶은 곳</h2>
+      <p className="muted">저장한 지 한 달이 넘었어요. 이번 주에 가 볼까요?</p>
+      <ul className="results">
+        {places.map(p => (
+          <li key={p.id} className="search-result">
+            <button type="button" className="result" onClick={() => onFocus(p)} aria-label={`${p.name} 지도에서 보기`}>
+              <span className="result__text">
+                <span className="result__name">{p.name}</span>
+                <span className="result__meta">{[p.tag, `${daysSince(p.wantSince)}일 전 저장`].filter(Boolean).join(' · ')}</span>
+              </span>
+            </button>
+            <div className="btn-row">
+              <button type="button" className="tool" onClick={() => onWent(p)} aria-label={`${p.name} 갔어요`}>갔어요</button>
+              <button type="button" className="tool" onClick={() => onNotInterested(p)} aria-label={`${p.name} 관심 없어요`}>관심 없어요</button>
+            </div>
+          </li>
+        ))}
+      </ul>
+      <div className="btn-row">
+        <button type="button" className="link-button" onClick={onLater}>다음에 볼게요</button>
       </div>
     </section>
   );

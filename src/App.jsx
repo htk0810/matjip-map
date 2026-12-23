@@ -14,7 +14,7 @@ import VisitDialog from './components/VisitDialog.jsx';
 import SharePlaceDialog from './components/SharePlaceDialog.jsx';
 import CollectionsDialog from './components/CollectionsDialog.jsx';
 import SyncControls from './components/SyncControls.jsx';
-import { SharedNotice, ShareErrorNotice, BackupNotice } from './components/Notices.jsx';
+import { SharedNotice, ShareErrorNotice, BackupNotice, StaleWantsNotice } from './components/Notices.jsx';
 import { placeView } from './lib/placeView.js';
 import { track } from './lib/metrics.js';
 import usePlaceLibrary from './usePlaceLibrary.js';
@@ -24,6 +24,7 @@ import useUndoDelete from './hooks/useUndoDelete.js';
 import usePlaceEdits from './hooks/usePlaceEdits.js';
 import usePlaceForm from './hooks/usePlaceForm.js';
 import useMyLocation from './hooks/useMyLocation.js';
+import useStaleWants from './hooks/useStaleWants.js';
 
 const isPhone = () => matchMedia('(max-width: 700px)').matches;
 
@@ -58,6 +59,7 @@ export default function App() {
   const { removed, deletePlace, undoDelete, clearRemoved } =
     useUndoDelete({ places, setPlaces, setMessage, onRestore: place => revealSavedPlace(place) });
   const framedLibrary = useRef(null);
+  const staleWants = useStaleWants({ places, setPlaces, deletePlace, setMessage });
 
   useEffect(() => {
     setVisitPlaceId(null);
@@ -279,6 +281,10 @@ export default function App() {
                   focusPlace(place, false);
                   map.openSharedPlace(index);
                 }} />
+            )}
+            {staleWants.stale.length > 0 && (
+              <StaleWantsNotice places={staleWants.stale} onFocus={focusPlace} onWent={staleWants.markWentThere}
+                onNotInterested={staleWants.notInterested} onLater={staleWants.later} />
             )}
             <SavedSearch scope={searchScope} onScope={scope => { setSearchScope(scope); setSheetOpen(true); }}
               query={savedQuery} onQuery={setSavedQuery}

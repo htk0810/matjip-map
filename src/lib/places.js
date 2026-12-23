@@ -90,6 +90,24 @@ export function withVisit(p, day = today()) {
   const visits = p.visits || [];
   return visits.includes(day) ? p : { ...p, visits: [...visits, day].sort() };
 }
+// ───── 오래 묵은 가고 싶은 곳 ─────
+// wantSince: 가고 싶은 곳이 된 날(YYYY-MM-DD). 이 칸이 생기기 전에 저장한 맛집은 날짜를 몰라서 비어 있고, 대상에서 빠진다
+export const STALE_WANT_DAYS = 30;
+export function daysSince(day, now = today()) {
+  return Math.round((Date.parse(`${now}T00:00:00Z`) - Date.parse(`${day}T00:00:00Z`)) / 86400000);
+}
+// 가고 싶은 곳이 된 지 30일이 넘은 곳을 오래된 순으로 최대 limit곳
+export function staleWants(places, now = today(), limit = 3) {
+  return places
+    .filter(p => p.status === 'want' && p.wantSince && daysSince(p.wantSince, now) >= STALE_WANT_DAYS)
+    .sort((a, b) => a.wantSince.localeCompare(b.wantSince))
+    .slice(0, limit);
+}
+// 가본 곳으로 옮기고 오늘 방문을 기록한다
+export function markVisited(p, day = today()) {
+  return { ...withVisit(p, day), status: 'visited' };
+}
+
 export function validVisitDate(day) {
   if (typeof day !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;
   const parsed = new Date(`${day}T00:00:00Z`);
@@ -160,7 +178,9 @@ export function mergePlaces(existing, incoming) {
     memo: notes.join('\n\n'),
     visits: visits.length ? visits : undefined,
     visitNotes: notesForDates(visits, existing.visitNotes, incoming.visitNotes),
-    collections: collections.length ? collections : undefined
+    collections: collections.length ? collections : undefined,
+    // 둘 다 가고 싶은 곳이면 더 일찍 저장한 날을 남긴다
+    wantSince: visited ? existing.wantSince : [existing.wantSince, incoming.wantSince].filter(Boolean).sort()[0]
   };
 }
 
@@ -217,7 +237,8 @@ export function cleanImported(p) {
     tag: TAGS.includes(p.tag) ? p.tag : undefined,
     collections: collections.length ? collections : undefined,
     visits,
-    visitNotes: notesForDates(visits || [], p.visitNotes)
+    visitNotes: notesForDates(visits || [], p.visitNotes),
+    wantSince: validVisitDate(p.wantSince) ? p.wantSince : undefined
   };
 }
 
