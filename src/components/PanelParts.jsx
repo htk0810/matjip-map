@@ -22,7 +22,7 @@ export function Onboarding() {
     <section className="onboarding" aria-labelledby="onboarding-title">
       <h2 id="onboarding-title">포크스팟 시작하기</h2>
       <ol>
-        <li>위 검색창에 가게 이름을 넣고 <b>저장</b>해요.</li>
+        <li>위 검색창에 가게 이름이나 지도 앱의 공유 문구를 넣고 <b>저장</b>해요.</li>
         <li>또는 지도에서 위치를 누르고 <b>여기에 맛집 추가</b>를 눌러요.</li>
         <li>가본 곳은 <span className="onboarding__visited">빨간 핀</span>, 가고 싶은 곳은 <span className="onboarding__want">파란 핀</span>으로 모여요.</li>
       </ol>

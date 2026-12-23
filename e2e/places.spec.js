@@ -179,3 +179,29 @@ test('휴대폰에서 잘못된 공유 링크를 열면 상단 안내가 바로 
   await notice.getByRole('button', { name: '닫기', exact: true }).click();
   await expect(notice).toHaveCount(0);
 });
+
+// 검색창에 클립보드 글을 붙여 넣는다 (실제 붙여넣기와 같은 paste 이벤트)
+async function pasteInto(page, selector, text) {
+  await page.locator(selector).evaluate((input, value) => {
+    const data = new DataTransfer();
+    data.setData('text/plain', value);
+    input.focus();
+    input.dispatchEvent(new ClipboardEvent('paste', { clipboardData: data, bubbles: true, cancelable: true }));
+  }, text);
+}
+
+test('지도 앱 링크만 붙여 넣으면 공유 문구를 통째로 넣으라고 안내한다', async ({ page }) => {
+  await openWith(page, []);
+  await pasteInto(page, '#searchInput', 'https://naver.me/abcd1234');
+  await expect(page.locator('#searchInput')).toHaveValue('');
+  await expect(page.getByRole('status').filter({ hasText: '링크만으로는 가게를 알 수 없어요' })).toBeVisible();
+});
+
+test('평범한 검색어를 붙여 넣으면 그대로 입력된다', async ({ page }) => {
+  await openWith(page, []);
+  await page.locator('#searchInput').focus();
+  await page.evaluate(() => document.execCommand('insertText', false, '성수 카페'));
+  await pasteInto(page, '#searchInput', ' 디저트');
+  await expect(page.locator('#searchInput')).toHaveValue(/성수 카페/);
+  await expect(page.getByRole('status').filter({ hasText: '링크만으로는' })).toHaveCount(0);
+});

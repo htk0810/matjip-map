@@ -1,7 +1,9 @@
-// 가게 검색: 카카오 장소 검색으로 찾고, 결과를 누르면 onPick(결과)
+// 가게 검색: 카카오 장소 검색으로 찾고, 결과를 누르면 onPick(결과).
+// 지도 앱에서 복사한 공유 문구를 붙여 넣으면 가게 이름만 뽑아 바로 검색한다
 import { useLayoutEffect, useRef, useState } from 'react';
 import { track } from '../lib/metrics.js';
 import { findDuplicate, formatDistance, groupKakaoResults, tagFromCategory, TAG_ICONS } from '../lib/places.js';
+import { parsePastedPlace, rankByAddress } from '../lib/pastedPlace.js';
 
 // 카카오 분류 "음식점 > 카페 > 커피전문점 > 스타벅스"에서 세 번째 칸(없으면 그 앞)만 보여 준다.
 // 마지막 칸은 체인 이름일 때가 많아 가게 이름과 겹친다
@@ -72,7 +74,26 @@ export default function SearchBox({ places = [], onPick, onQuickSave, onOpenSave
 
   function search(ev) {
     ev.preventDefault();
-    const q = query.trim();
+    runSearch(query.trim());
+  }
+
+  // 공유 문구면 기본 붙여넣기를 막고(한 줄 입력칸에 여러 줄이 이어 붙어 버린다) 이름만 넣어 바로 검색한다
+  function onPaste(ev) {
+    const pasted = parsePastedPlace(ev.clipboardData?.getData('text'));
+    if (!pasted) return;
+    ev.preventDefault();
+    clear();
+    if (pasted.linkOnly) {
+      setQuery('');
+      setStatus('링크만으로는 가게를 알 수 없어요. 지도 앱의 공유 문구를 통째로 붙여 넣거나 가게 이름을 입력해 주세요.');
+      return;
+    }
+    setQuery(pasted.query);
+    runSearch(pasted.query, pasted);
+  }
+
+  // pasted: 붙여 넣은 공유 문구에서 뽑은 { name, address }. 있으면 같은 주소의 결과를 앞으로 올린다
+  function runSearch(q, pasted = null) {
     if (!q) return;
     const kakao = window.kakao;
     if (!kakao?.maps) {
@@ -87,10 +108,12 @@ export default function SearchBox({ places = [], onPick, onQuickSave, onOpenSave
     kakao.maps.load(() => {
       new kakao.maps.services.Places().keywordSearch(q, (found, st) => {
         if (searchId !== request.current) return;
-        if (st === kakao.maps.services.Status.ZERO_RESULT) return setStatus('검색 결과가 없어요.');
+        if (st === kakao.maps.services.Status.ZERO_RESULT) {
+          return setStatus(pasted ? `“${q}” 검색 결과가 없어요. 가게 이름만 남기고 다시 검색해 보세요.` : '검색 결과가 없어요.');
+        }
         if (st !== kakao.maps.services.Status.OK) return setStatus('검색 중 문제가 생겼어요. 잠시 뒤 다시 시도해 주세요.');
-        setStatus(`${found.length}곳을 찾았어요.`);
-        setResults(found);
+        setStatus(pasted ? `공유 문구로 ${found.length}곳을 찾았어요.` : `${found.length}곳을 찾았어요.`);
+        setResults(pasted ? rankByAddress(found, pasted.address) : found);
       });
     });
   }
@@ -106,8 +129,8 @@ export default function SearchBox({ places = [], onPick, onQuickSave, onOpenSave
     <div className="search">
       <form className="search__form" onSubmit={search} role="search">
         <label htmlFor={inputId} className="visually-hidden">가게 이름 검색</label>
-        <input id={inputId} className="field" type="search" placeholder="예: 성수 카페, 스타벅스"
-          value={query} onChange={e => {
+        <input id={inputId} className="field" type="search" placeholder="예: 성수 카페, 지도 앱 공유 문구"
+          value={query} onPaste={onPaste} onChange={e => {
             const next = e.target.value;
             setQuery(next);
             if (next.trim() !== query.trim()) clear();
