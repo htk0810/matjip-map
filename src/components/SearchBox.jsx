@@ -1,5 +1,6 @@
 // 가게 검색: 카카오 장소 검색으로 찾고, 결과를 누르면 onPick(결과)
 import { useLayoutEffect, useRef, useState } from 'react';
+import { track } from '../lib/metrics.js';
 import { findDuplicate, formatDistance, groupKakaoResults, tagFromCategory, TAG_ICONS } from '../lib/places.js';
 
 // 카카오 분류 "음식점 > 카페 > 커피전문점 > 스타벅스"에서 세 번째 칸(없으면 그 앞)만 보여 준다.
@@ -78,6 +79,7 @@ export default function SearchBox({ places = [], onPick, onQuickSave, onOpenSave
       setStatus('검색 기능을 불러오지 못했어요. 인터넷 연결이나 접속 주소를 확인해 주세요.');
       return;
     }
+    track('search');
     const searchId = ++request.current;
     setStatus('검색 중…');
     setResults([]);

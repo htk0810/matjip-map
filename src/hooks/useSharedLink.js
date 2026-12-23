@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { decodeShare, fromBase64Url, isDuplicate, makeShareUrl } from '../lib/share.js';
 import { deletePhoto, setPhoto } from '../lib/photos.js';
+import { track } from '../lib/metrics.js';
 
 function toPlace(s) {
   return { id: crypto.randomUUID(), name: s.name, status: 'want', memo: s.memo, lat: s.lat, lng: s.lng, kakaoId: s.kakaoId, tag: s.tag };
@@ -26,6 +27,7 @@ export default function useSharedLink({ map, owner, setPlaces, setMessage, setSh
     if (navigator.share) {
       try {
         await navigator.share({ title: '포크스팟', text, url });
+        track('share');
         return setMessage('');
       } catch (e) {
         if (e.name === 'AbortError') return;   // 사용자가 공유 창을 닫음
@@ -33,6 +35,7 @@ export default function useSharedLink({ map, owner, setPlaces, setMessage, setSh
     }
     try {
       await navigator.clipboard.writeText(url);
+      track('share');
       setMessage(`${label} ${list.length}곳 링크를 복사했어요. 카톡 등에 붙여넣어 보내세요.`);
     } catch {
       setMessage('링크를 복사하지 못했어요. 브라우저의 클립보드 권한을 확인해 주세요.');

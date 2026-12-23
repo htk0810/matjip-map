@@ -42,8 +42,8 @@
 | 화면 | React 19, Vite 8, CSS 직접 작성 (글꼴 Pretendard) |
 | 지도·검색 | 카카오맵 JavaScript SDK (지도, 장소 검색, 길찾기 링크) |
 | 저장 | 브라우저 localStorage (맛집 기록), IndexedDB (사진) |
-| 동기화 (선택) | Supabase (로그인, 데이터베이스) |
-| 테스트·배포 | 계산 테스트 39개 (Node 기본 테스트 도구), 화면 테스트 9개 (Playwright), GitHub Actions → GitHub Pages |
+| 동기화 (선택)·사용 지표 | Supabase (로그인, 데이터베이스) |
+| 테스트·배포 | 계산 테스트 42개 (Node 기본 테스트 도구), 화면 테스트 9개 (Playwright), GitHub Actions → GitHub Pages |
 
 ## 사진 저장과 배포
 
@@ -52,6 +52,16 @@
 
 **테스트를 통과해야만 배포**
 main 브랜치에 올리면 GitHub Actions가 테스트 → 빌드 → GitHub Pages 배포를 차례로 해요. 테스트가 하나라도 실패하면 배포하지 않아요. 기록을 합치는 규칙처럼 틀리면 데이터가 사라지는 계산은 계산 테스트로 확인해요. 수정, 삭제 후 되돌리기, "또 갔어요", 필터, 중복 합치기, 파일 불러오기는 실제 Chrome에서 버튼을 눌러 보는 화면 테스트로 확인해요. → `.github/workflows/deploy.yml`, `tests/`, `e2e/`
+
+## 사용 지표
+
+처음 온 사람이 어느 단계에서 떠나는지 보려고 **방문 → 검색 → 저장 → 지도 상세 → 다른 날 다시 방문 → 공유** 여섯 단계를 셉니다(재방문은 방문 기록에서 계산해요).
+
+- **익명으로만 세요.** 브라우저에서 만든 무작위 번호와 단계 이름만 보내요. 이름, 이메일, 위치, 검색어, 가게 이름은 보내지 않고 로그인 계정과도 연결하지 않아요. 앱 화면 아래에도 이 내용을 적어 두었어요.
+- **같은 단계는 하루에 한 번만 세요.** 얼마나 많이 눌렀는지가 아니라 그 단계까지 갔는지를 보려는 거예요.
+- **세지 않는 경우**: 개발 서버, 자동화 테스트 브라우저, 브라우저의 추적 거부 설정(Do Not Track, GPC)이 켜진 경우, 주소에 `?metrics=off`를 붙여 한 번 연 브라우저(만든 사람 기기용).
+- **보는 법**: Supabase 대시보드의 SQL Editor에서 [`supabase/queries/funnel.sql`](supabase/queries/funnel.sql)을 실행하면 단계별 사람 수와 방문 대비 비율이 나와요.
+- 기록은 넣기만 할 수 있고 앱에서는 읽을 수 없어요(행 단위 보안). [표 만드는 SQL](supabase/migrations/20261224000000_usage_events.sql) · [지표 코드](src/lib/metrics.js)
 
 ## 겪은 문제와 해결
 
@@ -275,10 +285,12 @@ flowchart LR
 │       ├── share.js           공유 링크 만들기·읽기 (# 뒤에 압축해서 담음)
 │       ├── stats.js           통계 계산
 │       ├── placeSync.js       두 기기 기록 합치기 규칙
+│       ├── metrics.js         익명 사용 지표 (단계별 하루 한 번)
 │       ├── photos.js          맛집 사진 저장 (IndexedDB, 긴 변 800px로 줄임)
 │       └── supabase.js        Supabase 연결 (주소·키가 없으면 동기화 끔)
-├── tests/                     node --test 자동 테스트 39개
+├── tests/                     node --test 자동 테스트 42개
 │   ├── core.test.js           places·share·stats
+│   ├── metrics.test.js        사용 지표 하루 한 번 규칙
 │   ├── nearby.test.js         주변 추천
 │   ├── placeView.test.js      보여 줄 맛집 고르기
 │   └── sync.test.js           동기화 합치기
@@ -286,7 +298,8 @@ flowchart LR
 ├── playwright.config.js       화면 테스트 설정 (설치된 Chrome 사용, 개발 서버 자동 실행)
 ├── supabase/
 │   ├── README.md              동기화 설정 방법
-│   └── migrations/            Supabase에 기록을 담을 표(place_libraries)를 만드는 SQL
+│   ├── migrations/            Supabase 표를 만드는 SQL (맛집 기록 place_libraries, 사용 지표 usage_events)
+│   └── queries/funnel.sql     단계별 이탈 계산 쿼리
 └── .github/workflows/deploy.yml   계산 테스트 → 화면 테스트 → 빌드 → GitHub Pages 배포
 ```
 

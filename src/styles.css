@@ -59,6 +59,7 @@ p { margin: 0; }
 button, input, select, textarea { font: inherit; color: inherit; }
 [hidden] { display: none !important; }
 .muted { color: var(--muted); font-size: 14px; }
+.metrics-note { font-size: 12px; margin: 8px 0 0; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* 키보드로 이동할 때 보이는 테두리: 바로 나타나고 움직이지 않는다 */

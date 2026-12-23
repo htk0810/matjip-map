@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { getPhoto, setPhoto, shrinkPhoto, shrinkSharePhoto } from '../lib/photos.js';
+import { track } from '../lib/metrics.js';
 import { makeShareUrl, sharePhotoSrc, toBase64Url } from '../lib/share.js';
 import LibraryDialog from './LibraryDialog.jsx';
 
@@ -59,9 +60,11 @@ export default function SharePlaceDialog({ place, onClose }) {
     try {
       if (copy) {
         await navigator.clipboard.writeText(url);
+        track('share');
         setStatus(includePhoto ? '메뉴 사진이 포함된 링크를 복사했어요.' : '맛집 링크를 복사했어요.');
       } else {
         await navigator.share({ title: place.name, url });
+        track('share');
         onClose();
       }
     } catch (error) {

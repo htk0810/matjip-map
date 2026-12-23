@@ -21,6 +21,7 @@ import SyncControls from './components/SyncControls.jsx';
 import { SharedNotice, ShareErrorNotice, BackupNotice } from './components/Notices.jsx';
 import { reconcilePlaces } from './lib/placeSync.js';
 import { placeView } from './lib/placeView.js';
+import { track } from './lib/metrics.js';
 import { getCurrentLocation } from './lib/nearby.js';
 import usePlaceLibrary from './usePlaceLibrary.js';
 import useBackup from './hooks/useBackup.js';
@@ -79,6 +80,8 @@ export default function App() {
     setMapBounds(null);
     clearRemoved();
   }, [owner]);
+
+  useEffect(() => { track('visit'); }, []);
 
   useEffect(() => {
     if (!sheetOpen && isPhone()) panel.current?.scrollTo(0, 0);
@@ -194,6 +197,7 @@ export default function App() {
     } else {
       saved = { id: crypto.randomUUID(), ...data, lat: form.latlng[0], lng: form.latlng[1], kakaoId: form.preset?.kakaoId };
       setPlaces(ps => [...ps, saved]);
+      track('save');
     }
     // 사진은 맛집 목록과 따로 이 기기(IndexedDB)에 저장한다
     if (photo !== undefined) {
@@ -267,6 +271,7 @@ export default function App() {
         name: saved.name, kakaoId: saved.kakaoId, tag: saved.tag, status: 'want'
       });
     }
+    track('save');
     revealSavedPlace(saved);
     setMessage(`“${saved.name}”${josa(saved.name, '을', '를')} 가고 싶은 곳에 저장했어요.`);
     return true;
@@ -466,6 +471,7 @@ export default function App() {
               <button type="button" className="link-button" onClick={() => importInput.current.click()}>파일 불러오기</button>
               <input ref={importInput} type="file" accept=".json,application/json" hidden onChange={backup.importPlaces} />
             </footer>
+            <p className="muted metrics-note">서비스 개선을 위해 방문·검색·저장 같은 이용 단계만 익명으로 세요. 이름, 이메일, 위치, 검색어는 보내지 않아요.</p>
           </div>
       </aside>
 

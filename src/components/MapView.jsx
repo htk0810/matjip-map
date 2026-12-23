@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { usePhotoUrl } from '../lib/photos.js';
 import { sharePhotoSrc } from '../lib/share.js';
+import { track } from '../lib/metrics.js';
 import { COLORS, LABELS, TAG_ICONS, NO_TAG_ICON, formatDistance, kakaoLink, directionsLink, tagFromCategory } from '../lib/places.js';
 
 const toPosition = latLng => [latLng.getLat(), latLng.getLng()];
@@ -101,6 +102,7 @@ export default function MapView({
   const container = useRef(null);
   const { map, failed } = useKakaoMap(container);
   const [active, setActive] = useState(null);
+  useEffect(() => { if (active) track('detail'); }, [active]);
 
   useEffect(() => {
     if (!map) return;
