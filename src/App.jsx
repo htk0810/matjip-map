@@ -290,7 +290,7 @@ export default function App() {
               query={savedQuery} onQuery={setSavedQuery}
               onFocus={() => setSheetOpen(true)}>
               <SearchBox places={places} onPick={pickSearchResult} onQuickSave={quickSave}
-                onOpenSaved={openSavedResult} onFocus={() => setSheetOpen(true)} />
+                onOpenSaved={openSavedResult} onFocus={() => setSheetOpen(true)} readShareTarget />
             </SavedSearch>
             {searchScope === 'saved' ? (
               <>

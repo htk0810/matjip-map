@@ -245,3 +245,19 @@ test('다음에 볼게요를 누르면 새로고침해도 한동안 보이지 �
   await expect(page.getByRole('heading', { name: '포크스팟' })).toBeVisible();
   await expect(card).toHaveCount(0);
 });
+
+test('안드로이드 공유 목록으로 열리면 공유 문구의 가게 이름으로 바로 검색하고 주소의 공유 값을 지운다', async ({ page }) => {
+  await openWith(page, []);
+  await page.goto('/?share_title=%EC%B9%B4%EC%B9%B4%EC%98%A4%EB%A7%B5&share_text=' +
+    encodeURIComponent('[카카오맵] 노량해전\nhttps://kko.to/abcd') + '#keep');
+  await expect(page.locator('#searchInput')).toHaveValue('노량해전');
+  await expect.poll(() => page.evaluate(() => location.search + location.hash)).toBe('#keep');
+  await page.reload();
+  await expect(page.locator('#searchInput')).toHaveValue('');
+});
+
+test('안드로이드 공유로 링크만 오면 공유 문구를 통째로 넣으라고 안내한다', async ({ page }) => {
+  await openWith(page, []);
+  await page.goto('/?share_url=' + encodeURIComponent('https://naver.me/abcd1234'));
+  await expect(page.getByRole('status').filter({ hasText: '링크만으로는 가게를 알 수 없어요' })).toBeVisible();
+});

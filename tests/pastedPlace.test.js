@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parsePastedPlace, rankByAddress } from '../src/lib/pastedPlace.js';
+import { parsePastedPlace, rankByAddress, sharedTargetText } from '../src/lib/pastedPlace.js';
 
 test('평범한 검색어는 공유 문구로 보지 않는다', () => {
   assert.equal(parsePastedPlace('성수 카페'), null);
@@ -57,4 +57,20 @@ test('실제 네이버 지도 공유 문구: 이름·주소(줄 끝 \\r 포함)�
   assert.deepEqual(parsePastedPlace(text), {
     name: '노량해전 노량진횟집', address: '서울 동작구 만양로16길 4 1층 노량해전', query: '동작구 노량해전 노량진횟집'
   });
+});
+
+test('안드로이드 공유 주소의 본문·제목·링크를 한 글로 이어 붙인다', () => {
+  assert.equal(sharedTargetText(''), null);
+  assert.equal(sharedTargetText('?metrics=off'), null);
+  const text = sharedTargetText('?share_title=%EB%85%B8%EB%9F%89%ED%95%B4%EC%A0%84&share_url=https%3A%2F%2Fnaver.me%2Fabcd');
+  assert.equal(text, '노량해전\nhttps://naver.me/abcd');
+  assert.deepEqual(parsePastedPlace(text), { name: '노량해전', address: '', query: '노량해전' });
+});
+
+test('본문에 이름이 있으면 제목보다 본문의 이름을 쓰고, 칸끼리 똑같은 값은 한 번만 넣는다', () => {
+  assert.equal(sharedTargetText('?share_title=a&share_text=a'), 'a');
+  const params = new URLSearchParams({ share_title: '카카오맵', share_text: '[카카오맵] 노량해전\nhttps://kko.to/x', share_url: 'https://kko.to/x' });
+  const text = sharedTargetText(`?${params}`);
+  assert.equal(text, '[카카오맵] 노량해전\nhttps://kko.to/x\n카카오맵\nhttps://kko.to/x');
+  assert.equal(parsePastedPlace(text).name, '노량해전');
 });

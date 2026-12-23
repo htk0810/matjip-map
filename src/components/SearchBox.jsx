@@ -1,9 +1,9 @@
 // 가게 검색: 카카오 장소 검색으로 찾고, 결과를 누르면 onPick(결과).
 // 지도 앱에서 복사한 공유 문구를 붙여 넣으면 가게 이름만 뽑아 바로 검색한다
-import { useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { track } from '../lib/metrics.js';
 import { findDuplicate, formatDistance, groupKakaoResults, tagFromCategory, TAG_ICONS } from '../lib/places.js';
-import { parsePastedPlace, rankByAddress } from '../lib/pastedPlace.js';
+import { parsePastedPlace, rankByAddress, SHARE_PARAMS, sharedTargetText } from '../lib/pastedPlace.js';
 
 // 카카오 분류 "음식점 > 카페 > 커피전문점 > 스타벅스"에서 세 번째 칸(없으면 그 앞)만 보여 준다.
 // 마지막 칸은 체인 이름일 때가 많아 가게 이름과 겹친다
@@ -66,7 +66,8 @@ export function SearchResults({ results, places, onPick, onQuickSave, onOpenSave
   );
 }
 
-export default function SearchBox({ places = [], onPick, onQuickSave, onOpenSaved, onFocus, inputId = 'searchInput' }) {
+// readShareTarget: 안드로이드 공유 목록으로 열렸을 때 주소의 공유 문구를 읽을 검색창(앱의 메인 검색창 하나만)
+export default function SearchBox({ places = [], onPick, onQuickSave, onOpenSaved, onFocus, inputId = 'searchInput', readShareTarget = false }) {
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
   const [status, setStatus] = useState('');
@@ -82,6 +83,10 @@ export default function SearchBox({ places = [], onPick, onQuickSave, onOpenSave
     const pasted = parsePastedPlace(ev.clipboardData?.getData('text'));
     if (!pasted) return;
     ev.preventDefault();
+    searchPasted(pasted);
+  }
+
+  function searchPasted(pasted) {
     clear();
     if (pasted.linkOnly) {
       setQuery('');
@@ -91,6 +96,21 @@ export default function SearchBox({ places = [], onPick, onQuickSave, onOpenSave
     setQuery(pasted.query);
     runSearch(pasted.query, pasted);
   }
+
+  // 공유 목록으로 열렸으면 한 번만 읽고 주소에서 공유 값을 지운다(새로고침해도 다시 검색되지 않게).
+  // 앱 이름표 없이 가게 이름 한 줄만 온 경우도 있어서, 공유 문구로 읽히지 않으면 그 글을 그대로 검색한다
+  useEffect(() => {
+    if (!readShareTarget) return;
+    const text = sharedTargetText(location.search);
+    if (!text) return;
+    const params = new URLSearchParams(location.search);
+    SHARE_PARAMS.forEach(key => params.delete(key));
+    const rest = params.toString();
+    history.replaceState(history.state, '', location.pathname + (rest ? `?${rest}` : '') + location.hash);
+    const plain = text.slice(0, 60);
+    searchPasted(parsePastedPlace(text) || { name: plain, address: '', query: plain });
+    onFocus?.();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   // pasted: 붙여 넣은 공유 문구에서 뽑은 { name, address }. 있으면 같은 주소의 결과를 앞으로 올린다
   function runSearch(q, pasted = null) {

@@ -48,3 +48,13 @@ export function rankByAddress(results, address) {
     .sort((a, b) => b.score - a.score || a.index - b.index)
     .map(item => item.result);
 }
+
+// 안드로이드 공유 목록(manifest의 share_target)으로 열리면 주소에 ?share_title=…&share_text=…&share_url=… 이 붙는다.
+// 앱마다 어느 칸에 무엇을 넣는지 달라서(이름이 제목에만 있거나, 본문에 링크만 있거나) 세 칸을 한 글로 이어 붙여
+// 붙여넣기와 같은 방법으로 읽는다. 본문을 먼저 둬야 "[카카오맵] 가게이름" 같은 본문의 이름이 제목보다 앞선다
+export const SHARE_PARAMS = ['share_text', 'share_title', 'share_url'];
+export function sharedTargetText(search) {
+  const params = new URLSearchParams(search || '');
+  const parts = SHARE_PARAMS.map(key => (params.get(key) || '').trim()).filter(Boolean);
+  return parts.length ? [...new Set(parts)].join('\n') : null;
+}
