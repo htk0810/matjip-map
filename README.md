@@ -125,7 +125,7 @@ npm run build   # 배포용 파일을 dist/ 폴더에 만들기
 
 ## 한눈에 보는 구조
 
-화면은 왼쪽 패널(휴대폰에서는 아래 서랍)과 오른쪽 지도 두 부분이에요. 맛집 목록, 필터, 열린 폼 같은 상태는 `App.jsx`가 들고 있어요. 백업, 공유, 삭제 후 되돌리기처럼 한 묶음으로 움직이는 동작은 `src/hooks/`의 훅(상태와 동작을 묶은 함수)으로 나눴어요. 각 화면 조각은 상태를 받아서 그리기만 해요.
+화면은 왼쪽 패널(휴대폰에서는 아래 서랍)과 오른쪽 지도 두 부분이에요. 필터, 검색어, 열린 창 같은 화면 상태는 `App.jsx`가 들고 있어요. 추가·수정 폼, 내 위치, 백업, 공유, 삭제 후 되돌리기처럼 한 묶음으로 움직이는 동작은 `src/hooks/`의 훅(상태와 동작을 묶은 함수)으로 나눴어요. 각 화면 조각은 상태를 받아서 그리기만 해요.
 
 ```mermaid
 flowchart LR
@@ -134,7 +134,7 @@ flowchart LR
   subgraph app["포크스팟 (브라우저 안 React 앱)"]
     direction TB
     appjsx["App.jsx<br/>화면 상태"]
-    hooks["hooks/<br/>백업 · 공유 · 되돌리기"]
+    hooks["hooks/<br/>폼 · 위치 · 백업 · 공유 · 되돌리기"]
     panel["왼쪽 패널<br/>가게 찾기 · 내 맛집"]
     map["MapView<br/>카카오 지도 · 핀"]
     lib["usePlaceLibrary<br/>저장 · 동기화"]
@@ -208,7 +208,7 @@ flowchart TD
 sequenceDiagram
   autonumber
   participant U as 사용자
-  participant A as App.jsx
+  participant A as App.jsx · hooks
   participant L as usePlaceLibrary
   participant S as localStorage
   participant DB as Supabase
@@ -254,12 +254,14 @@ flowchart LR
 │   └── icons/                 포크스팟 로고 (icon.svg, 192·512 PNG, 아이폰용 180 PNG)
 ├── src/
 │   ├── main.jsx               시작점. 글꼴·스타일을 불러오고 <App/>을 그림
-│   ├── App.jsx                화면 상태(목록·필터·폼)와 저장·수정 동작. 패널과 지도를 배치
+│   ├── App.jsx                화면 상태(필터·검색·열린 창)와 추천. 패널과 지도를 배치
 │   ├── usePlaceLibrary.js     맛집 목록 읽기·쓰기, 로그인 시 Supabase 동기화
 │   ├── styles.css             색·간격 변수, 버튼·카드·지도 위 버튼, 휴대폰 서랍 화면
 │   ├── hooks/                 한 묶음으로 움직이는 상태와 동작
 │   │   ├── useBackup.js       파일로 저장·불러오기, 백업 알림
+│   │   ├── useMyLocation.js   내 위치 찾기, 거리 필터
 │   │   ├── usePlaceEdits.js   방문 기록·모음 고치기
+│   │   ├── usePlaceForm.js    추가·수정 폼, 저장·합치기, 검색 결과 바로 저장
 │   │   ├── useSharedLink.js   공유 링크 보내기·받기
 │   │   └── useUndoDelete.js   삭제와 되돌리기, 지운 가게 사진 정리
 │   ├── components/            화면 조각 (상태는 App에서 받기만 함)
@@ -312,7 +314,7 @@ flowchart LR
 | 바꾸고 싶은 것 | 볼 파일 |
 |---|---|
 | 색, 간격, 버튼 모양 | `src/styles.css` 맨 위 `:root` 변수 |
-| 저장·수정·합치기 | `src/App.jsx` (`savePlace`, `mergePlace`) |
+| 저장·수정·합치기 | `src/hooks/usePlaceForm.js` (`savePlace`, `mergePlace`, `quickSave`) |
 | 삭제·되돌리기, 공유, 백업 | `src/hooks/` (`useUndoDelete`, `useSharedLink`, `useBackup`) |
 | 지도 핀, 지도 위 말풍선 | `src/components/MapView.jsx` |
 | 목록 카드 모양 | `src/components/PlaceList.jsx` |
